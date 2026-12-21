@@ -4,6 +4,7 @@
 # -Public: build for the public release: no Developer Tools (no TILTED_DEVKIT symbol). Without it the
 #          build is a Dev Kit build, which always shows Settings > Match data > Developer Tools.
 # -OutFile: copy the built SyndicateLauncher.dll there instead of installing it (used by the release script).
+# -WpfResourceAssembly: optional original SyndicateLauncher.dll to recover the compiled legacy UI from.
 # -Version: the version the launcher shows ("Launcher v0.4.10", Settings, error reports). The release script
 #           passes the release's version; without it the newest version in public-release\release-notes.json
 #           is used, so the launcher never shows an older number than the release it ships in.
