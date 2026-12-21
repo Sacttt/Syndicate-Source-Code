@@ -98,8 +98,10 @@ try {
     $referencePaths | ForEach-Object { Write-Host "  $_" }
     Write-Host "[Syndicate] Generated Obfuscar config: $generatedConfig"
 
-    & dotnet tool run obfuscar.console $generatedConfig 2>&1 |
-        Tee-Object -FilePath $logPath
+    # Obfuscar writes its own LogFile from the generated config. Do not pipe
+    # stdout/stderr through Tee-Object to that same path: it locks the file
+    # while Obfuscar attempts to write its mapping and log.
+    & dotnet tool run obfuscar.console $generatedConfig
     if ($LASTEXITCODE -ne 0) {
         throw "Obfuscar failed with exit code $LASTEXITCODE. Full output: $logPath"
     }
