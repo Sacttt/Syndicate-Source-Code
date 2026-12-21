@@ -359,3 +359,11 @@ Add newest entries first. Include date, commit, what changed, and how it was ver
 - User reported 44 backend tests passing.
 - MongoDB and backend were confirmed running locally; launcher built and launched successfully.
 - Legacy XMPP TLS warning and observed port discrepancy remain open investigations.
+
+### 2026-12-21 — Obfuscar WPF reference resolution
+
+- Run `50733125995` confirmed that Cobalt, Erbium, SyndicateMenu, and Season 1 runtime assembly all succeed; launcher WPF tests fail because Obfuscar does not produce the obfuscated launcher assembly.
+- The previous helper supplied the shared Windows Desktop runtime folder through `ExtraFrameworkFolders`. Obfuscar needs compile-time reference assemblies to resolve WPF framework dependencies.
+- Updated `Launcher/build-obfuscate-launcher.ps1` to locate the installed .NET 8 `Microsoft.NETCore.App.Ref` and `Microsoft.WindowsDesktop.App.Ref` packs and add their `ref/net8.0` directories, plus the launcher output directory, as explicit `AssemblySearchPath` entries.
+- Obfuscar now runs with diagnostic verbosity and writes its complete output to `obfuscar.log` for actionable failures.
+- Verification pending: the next hosted Windows workflow run must confirm WPF tests, obfuscation, publish, and artifact upload.
