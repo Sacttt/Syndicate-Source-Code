@@ -362,7 +362,12 @@ foreach ($name in 'SyndicateLauncher.dll', 'SyndicateLauncher.pdb', 'InstallUpda
 $publish = Join-Path $work 'out'
 $copyLog = robocopy $publish $target /E /R:2 /W:1 /NFL /NDL /NJH /NP 2>&1
 if ($LASTEXITCODE -ge 8) { throw "Could not install launcher publish output into $target (robocopy code $LASTEXITCODE). Build output remains at $work." }
-Copy-Item -LiteralPath (Join-Path $fixes 'InstallUpdate.ps1') -Destination $target -Force
+$updateScript = Join-Path $fixes 'InstallUpdate.ps1'
+if (Test-Path -LiteralPath $updateScript) {
+  Copy-Item -LiteralPath $updateScript -Destination $target -Force
+} else {
+  Write-Host '  InstallUpdate.ps1 is not included in this source checkout; skipping the optional updater install.' -ForegroundColor Yellow
+}
 # Xbox controller sprint by default (pad-assist\TiltedPadAssist.dll, C++): the launcher loads it into
 # Fortnite for Pre-season to Season 4. Needs Visual Studio's C++ tools; the launcher works without it.
 $padSrc = Join-Path $fixes 'pad-assist'
