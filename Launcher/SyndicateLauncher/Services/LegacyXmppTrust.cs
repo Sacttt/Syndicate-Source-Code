@@ -173,7 +173,7 @@ public static class LegacyXmppTrust
         // this non-critical private extension provides deterministic padding without
         // changing the subject, SAN, key usage, validity, or public-key properties.
         request.CertificateExtensions.Add(new X509Extension(
-            new System.Security.Cryptography.Oid("1.3.6.1.4.1.57264.1.1"), new byte[19], false));
+            new System.Security.Cryptography.Oid("1.3.6.1.4.1.57264.1.1"), new byte[17], false));
 
         var generator = X509SignatureGenerator.CreateForRSA(rsa, RSASignaturePadding.Pkcs1);
         var generated = request.Create(
