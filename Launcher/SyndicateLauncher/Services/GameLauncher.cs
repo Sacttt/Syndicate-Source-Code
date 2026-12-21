@@ -76,19 +76,40 @@ public static class GameLauncher
         "1.7.2", "1.8.2", "1.11", "2.5", "3.5.1", "4.5", "5.10", "6.20", "7.40", "8.50", "9.40"
     };
 
-    public static bool IsSyndicateBuild(string version) => SyndicateBuilds.Contains(version, StringComparer.OrdinalIgnoreCase);
+    public static bool IsSyndicateBuild(string version)
+    {
+#if SYNDICATE_SEASON1_ONLY
+        return string.Equals(version, "1.8.2", StringComparison.OrdinalIgnoreCase);
+#else
+        return SyndicateBuilds.Contains(version, StringComparer.OrdinalIgnoreCase);
+#endif
+    }
 
-    /// <summary>Every build Syndicate can launch: the Chapter 1 slots plus the native 10.40.</summary>
-    public static bool IsSupportedBuild(string version) =>
-        IsSyndicateBuild(version) || string.Equals(version, "10.40", StringComparison.OrdinalIgnoreCase);
+    /// <summary>Every build supported by this particular launcher package.</summary>
+    public static bool IsSupportedBuild(string version)
+    {
+#if SYNDICATE_SEASON1_ONLY
+        return IsSyndicateBuild(version);
+#else
+        return IsSyndicateBuild(version) || string.Equals(version, "10.40", StringComparison.OrdinalIgnoreCase);
+#endif
+    }
 
     public static void ValidateBuild(BuildInfo build)
     {
+#if SYNDICATE_SEASON1_ONLY
+        bool seasonOne = string.Equals(build.Version, "1.8.2", StringComparison.OrdinalIgnoreCase)
+            && build.Changelist == 3741772;
+        if (build.Source != DetectionSource.GameFiles || !seasonOne)
+            throw new InvalidOperationException(
+                "This launcher package supports only Fortnite 1.8.2 / CL-3741772. Select the exact Season 1 game build.");
+#else
         bool native1040 = build.Version == "10.40" && build.Changelist == 9380822;
         bool chapter1 = IsSyndicateBuild(build.Version);
         if (build.Source != DetectionSource.GameFiles || (!native1040 && !chapter1))
             throw new InvalidOperationException(
                 "Select a supported Fortnite build: 1.7.2, 1.8.2, 1.11, 2.5, 3.5.1, 4.5, 5.10, 6.20, 7.40, 8.50, 9.40 or 10.40 CL-9380822.");
+#endif
     }
 
     /// <summary>All supported builds, including 10.40, use the bundled Erbium startup path.</summary>
