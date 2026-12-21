@@ -171,6 +171,14 @@ The reviewed files did not reveal an obvious unrelated downloader, credential-st
 - Record upstream URLs, release/tag or commit IDs, license files, build configuration, and hashes for every binary dependency.
 - Prefer building dependencies from verified source rather than retaining unexplained precompiled libraries.
 
+### Launcher integration update
+
+- The launcher now looks for the Erbium DLL at `Runtime/Server/Erbium.dll` first. This matches the stable runtime location for the GitHub Actions x64 Release artifact.
+- The old `Erbium-Quality-of-life-changes-main/Erbium/x64/Release/Erbium.dll` path remains as a compatibility fallback for existing standalone installs.
+- If neither file exists, the launcher error now names the expected runtime location.
+- The launcher still injects Erbium into the locally started Fortnite host process and waits for its readiness marker; changing the file path does not itself prove the DLL supports Fortnite 1.8.2.
+- **Not yet runtime-tested:** no DLL was executed as part of this source change.
+
 ## 7. Feature work and future improvements
 
 ### Initial milestone: reliable Season 1
