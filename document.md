@@ -221,6 +221,12 @@ The reviewed files did not reveal an obvious unrelated downloader, credential-st
 - The source repository does not provide source for the legacy `memory.dll` or `console.dll` binaries. They should not block the initial 1.8.2 path if version-specific validation is implemented correctly. `Syndicate1040.dll` and `SyndicateConsoleRecovery.dll` are built from the 10.40-only `ServerAndConsole` project and should not be required for 1.8.2.
 - Next implementation steps: (1) make runtime completeness and module hash checks version-aware, with Season 1 requiring Erbium and Cobalt only plus optional menu; (2) add a pinned-source GitHub Actions build for Cobalt; (3) assemble a Season 1 runtime artifact from verified build outputs and the existing backend runtime files; (4) keep 10.40 modules in a separate profile/package.
 
+### Hosted launcher build follow-up (2026-12-21)
+
+- Run `50732526337` compiled Cobalt, Erbium, and SyndicateMenu and assembled the Season 1 runtime successfully. It failed at the WPF launcher build because Obfuscar exited before creating `obf/SyndicateLauncher.dll`; publishing and artifact upload were correctly skipped.
+- The initial tool restore succeeded. The existing Obfuscar configuration hard-coded a Windows Desktop runtime folder (`Microsoft.WindowsDesktop.App/8.0.32`), which is not portable across hosted runner images. The build now uses `Launcher/build-obfuscate-launcher.ps1` to locate the installed Windows Desktop runtime, generate an absolute-path Obfuscar configuration, restore the pinned local tool from `Launcher/.config/dotnet-tools.json`, and require the obfuscated DLL before allowing Release packaging.
+- A new hosted workflow run is required to verify this correction. No launcher artifact is available from run `50732526337`.
+
 ### Season 1 runtime packaging implementation (2026-12-20)
 
 - `ModuleStartup.RequiredModulesFor(version, includeMenu)` now describes the actual launch path. Chapter 1 builds require `Erbium.dll` and `cobalt.dll`; the 10.40 path additionally requires `console.dll` and `SyndicateConsoleRecovery.dll`; `SyndicateMenu.dll` is optional. The old global list incorrectly required `memory.dll`, `Syndicate1040.dll`, the 10.40 console modules, and the menu for every build.
