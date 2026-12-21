@@ -498,3 +498,11 @@ No workflow has been rerun after this batch. The next build should be run once a
 - User launched the actual JavaScript entry point with `node ./src/index.js`. Verified runtime output: backend listening on port 3551, XMPP listening on port 7070, and MongoDB connected. Discord login was correctly skipped because `DISCORD_TOKEN` is unset.
 - The package's previous `start` and `prod` scripts incorrectly targeted a nonexistent `build/index.js`. Corrected both to launch `src/index.js`, which is the actual source entry point. No TypeScript compilation step is required for this JavaScript backend.
 - The warning about missing `key.pem`/`cert.pem` in `Runtime/Server/legacy-xmpp-tls` remains an open TLS/client-compatibility check; backend startup itself succeeded.
+
+
+### 2026-12-21 — OneDrive Documents path discovery correction
+
+- The launcher originally used only `Environment.SpecialFolder.MyDocuments` to locate the backend. On the user's Windows installation this resolves to `C:\\Users\\glxci\\OneDrive\\Documents`.
+- The backend's previously verified installation is instead under the conventional profile path `C:\\Users\\glxci\\Documents\\Syndicate\\Syndicate-backend`. A fresh PowerShell check confirmed the OneDrive candidate does not exist, while MongoDB is already listening on port 27028.
+- Updated `SyndicateBackend.BackendCandidates()` to check both `%USERPROFILE%\\Documents\\Syndicate\\Syndicate-backend` and the redirected My Documents location. This directly addresses the mismatch; the launcher was closed during the diagnostic, which does not affect the result.
+- Next verification: run the full Season 1 launcher workflow, then test whether the launcher discovers the backend and starts the matchmaker on port 6969. Do not treat this source correction as verified until the packaged launcher is tested.
