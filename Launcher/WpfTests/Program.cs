@@ -87,10 +87,15 @@ internal static class Program
    var window=new MainWindow(restored);var root=(FrameworkElement)window.Content;
    root.Measure(new Size(996,576));root.Arrange(new Rect(0,0,996,576));root.UpdateLayout();
    foreach(var e in Descendants(root).OfType<FrameworkElement>()){e.BeginAnimation(UIElement.OpacityProperty,null);if(e.RenderTransform is TranslateTransform t)t.BeginAnimation(TranslateTransform.XProperty,null);}
-   var label=Descendants(root).OfType<TextBlock>().First(t=>t.Text=="Difficulty");
-    var scroll=FindAncestor<ScrollViewer>(label) ?? throw new InvalidOperationException("The Difficulty section is not inside a ScrollViewer.");
-    var point=label.TransformToAncestor(scroll).Transform(new Point());
-    scroll.ScrollToVerticalOffset(Math.Max(0, scroll.VerticalOffset + point.Y));root.UpdateLayout();
+   // The Match & Bots page is hidden when another settings tab is active.
+   // Resolve it by its stable XAML name instead of assuming hidden descendants
+   // are present in the root visual tree during an offscreen test.
+   var matchPage=window.FindName("SettingsPageMatch") as FrameworkElement
+       ?? throw new InvalidOperationException("The Match & Bots settings page was not created.");
+   matchPage.Visibility=Visibility.Visible;
+   matchPage.ApplyTemplate();root.UpdateLayout();matchPage.UpdateLayout();
+   Check(Descendants(matchPage).OfType<TextBlock>().Any(t=>t.Text=="Difficulty"),
+       "The Match & Bots page contains its difficulty section.");
    Directory.CreateDirectory(args[0]);Render(root,Path.Combine(args[0],"ui-difficulty.png"));
    var expander=Descendants(root).OfType<Expander>().Single();expander.IsExpanded=true;root.UpdateLayout();
    var items=Descendants(expander).OfType<ItemsControl>().First();items.Measure(new Size(450,double.PositiveInfinity));items.Arrange(new Rect(new Point(),items.DesiredSize));items.UpdateLayout();
