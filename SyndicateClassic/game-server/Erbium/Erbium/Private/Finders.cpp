@@ -150,6 +150,7 @@ uint64_t FindGetNetMode()
             if (!GetNetMode)
                 return 0;
 
+            bool FoundCall = false;
             for (int i = 0; i < 400; i++)
             {
                 auto Ptr = (uint8_t*)(GetNetMode + i);
@@ -157,9 +158,13 @@ uint64_t FindGetNetMode()
                 if (*Ptr == 0xe8 && *(Ptr - 1) != 0x8b && *(Ptr - 1) != 0xe7 && *(Ptr - 1) != 0x24)
                 {
                     GetNetMode = uint64_t(Ptr);
+                    FoundCall = true;
                     break;
                 }
             }
+
+            if (!FoundCall)
+                return 0;
 
             GetNetMode = Memcury::Scanner(GetNetMode).RelativeOffset(1).Get();
         }
@@ -219,9 +224,11 @@ uint64_t FindCreateNetDriver()
 
         if (CreateNetDriver)
         {
+            const auto Candidate = CreateNetDriver;
+            CreateNetDriver = 0;
             for (int i = 0; i < 0x200; i++)
             {
-                auto Ptr = (uint8_t*)(CreateNetDriver - i);
+                auto Ptr = (uint8_t*)(Candidate - i);
 
                 if (*Ptr == 0x48 && *(Ptr + 1) == 0x89 && *(Ptr + 2) == 0x5c)
                 {
