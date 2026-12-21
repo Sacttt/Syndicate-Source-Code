@@ -312,3 +312,14 @@ Add newest entries first. Include date, commit, what changed, and how it was ver
 - User reported 44 backend tests passing.
 - MongoDB and backend were confirmed running locally; launcher built and launched successfully.
 - Legacy XMPP TLS warning and observed port discrepancy remain open investigations.
+
+
+## 7. Legacy launcher UI resource recovery
+
+- The legacy launcher is recovered C# source, not a complete XAML authoring project. The file SyndicateClassic/launcher/launcher-source/SyndicateClassic/MainWindow.cs implements InitializeComponent() and loads /SyndicateLauncher;component/mainwindow.xaml, but the public repository contains no corresponding XAML/BAML file.
+- The original source repository's RECOVERY-NOTES.txt explicitly states that the original XAML authoring source was not recovered and that the compiled SyndicateLauncher.g.resources was preserved byte-for-byte from Project-Syndicate-Runtime-2026-10-12.zip. The upstream project file embeds that exact resource.
+- The resource binary is absent from both public repository trees. Recreating the modern root launcher's XAML is not a compatible substitute: it targets a different namespace, code-behind, and UI architecture.
+- The development branch previously removed the explicit SyndicateLauncher.g.resources project entry. Restore that entry and require the resource before publish.
+- SyndicateClassic/build-scripts/restore-launcher-ui-resource.ps1 now attempts to extract the exact resource from a prior launcher DLL in Runtime/Backups, the current runtime launcher, or a supplied -WpfResourceAssembly path. If unavailable, it stops rather than installing a launcher with a missing window.
+- The build script now runs the window-rendering self-test for development and public builds, not only public builds.
+- Still required: recover the original resource from the user's preserved runtime backup or original runtime archive. A source-only GitHub checkout cannot reconstruct the byte-identical BAML resource by itself.
