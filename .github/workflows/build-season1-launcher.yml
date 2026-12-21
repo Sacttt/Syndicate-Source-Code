@@ -73,7 +73,7 @@ jobs:
           foreach ($test in $tests) {
             $exe = Join-Path $env:RUNNER_TEMP ($test.BaseName + ".exe")
             $obj = Join-Path $env:RUNNER_TEMP ($test.BaseName + ".obj")
-            $command = 'call "' + $vcvars + '" && cl /nologo /EHsc /std:c++17 "' + $test.FullName + '" /Fo:"' + $obj + '" /Fe:"' + $exe + '"'
+            $command = 'call "' + $vcvars + '" && cl /nologo /EHsc /std:c++17 "' + $test.FullName + '" ole32.lib /Fo:"' + $obj + '" /Fe:"' + $exe + '"'
             Write-Host "Compiling and running $($test.Name)"
             & cmd.exe /d /c $command
             if ($LASTEXITCODE -ne 0) { throw "Compilation failed for $($test.Name)." }
