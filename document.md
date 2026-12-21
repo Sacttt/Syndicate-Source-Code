@@ -469,3 +469,6 @@ No workflow has been rerun after this batch. The next build should be run once a
 - The local matchmaking path remains internally aligned at backend API 3551, matchmaker WebSocket 6969, LAN bridge 3552, and game-server ports 7777/7778. This is a source/configuration audit, not a real network or client test.
 - Remaining protocol blocker: src/Routes/version.js still advertises static Fortnite 18.30 metadata. Do not change it without evidence from requests made by the actual 1.8.2 client.
 - Verification: the corrected backend test suite and all downstream native/WPF/obfuscation/package steps must pass in the next consolidated hosted workflow run. No artifact is approved for local testing until that run completes successfully.
+
+
+- Added focused regression coverage for remote ticket port retention and invalid game-port rejection. The suite is registered in npm test. Commits: 8d024e2 (IPv4 validation correction), 4e1ca52 (remote port tests), a8b11e5 (test registration). The latest full hosted run must execute these tests before the package is cleared for local testing.
