@@ -97,7 +97,7 @@
     and the temp obf\ folder is removed. DEV builds skip this entirely.
   -->
   <Target Name="ObfuscateAssembly" AfterTargets="Build"
-          Condition="'$(Configuration)' == 'Release' And '$(SyndicateDevBuild)' != 'true'">
+          Condition="'$(Configuration)' == 'Release' And '$(SyndicateDevBuild)' != 'true' And '$(SkipObfuscation)' != 'true'">
     <PropertyGroup>
       <_ObfDir>$(TargetDir)obf\</_ObfDir>
     </PropertyGroup>
