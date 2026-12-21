@@ -59,7 +59,7 @@ Relevant commits on `chapter-1-season-1-dev`:
 - Added first-time Windows runtime setup script: `SyndicateClassic/dev/setup-syndicate.ps1`.
 - Added `SyndicateClassic/SETUP SYNDICATE.cmd` as the setup entry point.
 - Setup installs backend dependencies, creates the local runtime structure, and builds/installs the launcher.
-- Fixed WPF resource generation, optional updater copying, and robocopy exit-code handling.
+- Fixed optional updater copying and robocopy exit-code handling. The separate missing compiled WPF UI resource is documented below; the launcher is not yet confirmed working.
 - User confirmed the launcher build completed; subsequent runtime testing exposed the missing compiled WPF resource.
 
 Relevant commits:
