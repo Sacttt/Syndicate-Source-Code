@@ -58,6 +58,8 @@ public static class SyndicateBackend
         string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         yield return Path.Combine(AppContext.BaseDirectory, "Syndicate-backend");
         yield return Path.Combine(local, "SyndicateLauncher", "Syndicate-backend");
+        // The source checkout's UPDATE FROM GIT.cmd installs the backend in Documents\Syndicate.
+        yield return Path.Combine(documents, "Syndicate", "Syndicate-backend");
         // Older Project Tilted installs keep their backend under its old folder name.
         string legacyBackend = "Til" + "ted-backend";
         yield return Path.Combine(documents, "Project Tilted", legacyBackend);
@@ -118,9 +120,9 @@ public static class SyndicateBackend
         var backend = FindBackend()
             ?? throw new InvalidOperationException(
 #if DEV_BUILD
-                "The Syndicate backend is missing. Copy Syndicate-backend next to the launcher (with node_modules), or run UPDATE FROM GIT.cmd once.");
+                "The Syndicate backend is missing. Install Syndicate-backend (with node_modules) next to the launcher or in Documents\\Syndicate, or run UPDATE FROM GIT.cmd from the source checkout.");
 #else
-                "The Syndicate backend is not installed. Run UPDATE FROM GIT.cmd from the source checkout, or install the complete Syndicate development kit so Syndicate-backend (including node_modules) is next to the launcher. The launcher package contains the game runtime modules, not the backend or Node/MongoDB runtimes.");
+                "The Syndicate backend is not installed. Run UPDATE FROM GIT.cmd from the source checkout, or install the complete Syndicate development kit. The launcher checks beside itself, Documents\\Syndicate, and LocalAppData for Syndicate-backend (including node_modules). The launcher package contains game runtime modules, not the backend or Node/MongoDB runtimes.");
 #endif
 
         bool ours = Started.Any(process => !process.HasExited);
