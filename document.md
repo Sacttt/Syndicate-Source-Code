@@ -445,3 +445,18 @@ No workflow has been rerun after this batch. The next build should be run once a
 - Compare every version/CL, port, module filename, directory, environment variable, and launch argument at both ends of each boundary.
 - Run regression suites only after the source sweep and corrections are grouped. A clean CI build proves build/package consistency, not real Fortnite 1.8.2 protocol or gameplay compatibility.
 - Exclude unrelated 10.40 SDK code and vendored dependencies from Season 1 claims unless a concrete dependency is identified.
+
+### 2026-12-21 — Consolidated audit: XMPP certificate sizing and direct-play socket parsing
+
+- Workflow run #34 passed backend regression tests, Erbium gameplay-rule tests, Cobalt/Erbium/SyndicateMenu native builds, and runtime assembly. Launcher WPF tests failed because `LegacyXmppTrust.GeneratePair` produced a 1,109-byte certificate while the Fortnite trust slot is fixed at 1,144 bytes.
+- Added a deterministic, non-critical private certificate extension to the generated per-user certificate to pad the DER encoding to the required slot size. The extension OID is `1.3.6.1.4.1.57264.1.1`; its value is 19 bytes. DER sizing calculation: 10-byte OID content + DER tags/lengths + 19-byte OCTET STRING = 35 bytes, filling the observed 35-byte gap. The existing exact-length validation remains in place; CI must verify the generated certificate is exactly 1,144 bytes.
+- Audit also found a direct-play TCP authentication parsing mismatch: `SYNDICATE ` is 10 characters, but the server used `line.slice(7)`, causing the parsed key to begin with `ATE `. Replaced the magic offset with `line.slice('SYNDICATE '.length)` via a pure exported parser and added a regression test to the backend suite.
+- Commits: `8c6cc6b` (initial certificate padding), `356b15c` (correct DER padding length), `b2dd074` (direct-play socket parser), `07d1e93` (parser tests), and `73e3c2b` (test suite registration).
+- These fixes are source changes, not yet validated by a new CI run. Do not infer successful legacy TLS negotiation, direct-play connectivity, or actual Fortnite gameplay from the source-level correction.
+
+### Remaining consolidated audit checks
+
+- Confirm certificate generation and embedded trust replacement work on a real 1.8.2 executable, including repeat runs and backup behavior.
+- Trace actual matchmaking allocation and Erbium game-server readiness through to client travel; compile and unit tests do not validate the UE4.16 network protocol.
+- Verify launcher extraction and runtime directory paths against packaged backend files and all module startup checks.
+- Review Cobalt injection assumptions and Erbium's 3741772-specific pattern discovery against the target executable before claiming compatibility.
