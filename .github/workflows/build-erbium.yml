@@ -1,0 +1,46 @@
+name: Build Erbium
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "SyndicateClassic/game-server/**"
+      - ".github/workflows/build-erbium.yml"
+  pull_request:
+    paths:
+      - "SyndicateClassic/game-server/**"
+      - ".github/workflows/build-erbium.yml"
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build Erbium (x64 Release)
+        working-directory: SyndicateClassic/game-server
+        run: msbuild Erbium.sln /m /t:Erbium /p:Configuration=Release /p:Platform=x64
+
+      - name: Verify Erbium output
+        shell: pwsh
+        run: |
+          $dll = "SyndicateClassic/game-server/x64/Release/Erbium.dll"
+          if (-not (Test-Path $dll)) {
+            Write-Error "Erbium.dll was not produced at $dll"
+            exit 1
+          }
+
+      - name: Upload Erbium build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Erbium-x64-Release
+          path: |
+            SyndicateClassic/game-server/x64/Release/Erbium.dll
+            SyndicateClassic/game-server/x64/Release/Erbium.pdb
+          if-no-files-found: error
+          retention-days: 30
