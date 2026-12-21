@@ -154,7 +154,24 @@ app
   .listen(PORT, () => {
     log.backendstart(`Backend started listening on port ${PORT}`);
     process.env.XMPP_PORT="7070";
-    import("./xmpp/xmpp.js").then(()=>{startSocialRelay();startLegacyXmpp();});
+    import("./xmpp/xmpp.js").then(() => {
+      // Start the two legacy XMPP paths independently. A failure binding the social relay
+      // must never prevent the TLS adapter (7071) from starting, or vice versa.
+      try {
+        const relay = startSocialRelay();
+        console.log("[Syndicate XMPP] Social relay startup requested on port 70.");
+        relay?.on?.("listening", () => console.log("[Syndicate XMPP] Social relay listening on port 70."));
+      } catch (error) {
+        console.error("[Syndicate XMPP] Social relay failed to start:", error?.stack || error);
+      }
+      try {
+        const legacy = startLegacyXmpp();
+        legacy.on("listening", () => console.log("[Legacy XMPP] TLS adapter listening on 127.0.0.1:7071."));
+        legacy.on("error", error => console.error("[Legacy XMPP] TLS adapter failed:", error?.stack || error));
+      } catch (error) {
+        console.error("[Legacy XMPP] TLS adapter failed to start:", error?.stack || error);
+      }
+    }).catch(error => console.error("[Syndicate XMPP] XMPP server module failed to load:", error?.stack || error));
   })
   .on("error", async (err) => {
     if (err.message == "EADDRINUSE") {
