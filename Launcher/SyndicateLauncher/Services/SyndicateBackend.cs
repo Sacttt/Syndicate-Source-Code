@@ -120,7 +120,7 @@ public static class SyndicateBackend
 #if DEV_BUILD
                 "The Syndicate backend is missing. Copy Syndicate-backend next to the launcher (with node_modules), or run UPDATE FROM GIT.cmd once.");
 #else
-                "The Syndicate backend is missing. Reinstall the launcher (extract the whole ZIP), and add the Syndicate folder to your antivirus exclusions.");
+                "The Syndicate backend is not installed. Run UPDATE FROM GIT.cmd from the source checkout, or install the complete Syndicate development kit so Syndicate-backend (including node_modules) is next to the launcher. The launcher package contains the game runtime modules, not the backend or Node/MongoDB runtimes.");
 #endif
 
         bool ours = Started.Any(process => !process.HasExited);
