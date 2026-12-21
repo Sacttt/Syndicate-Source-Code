@@ -23,6 +23,10 @@
   <PropertyGroup Condition="'$(SyndicateDevBuild)'=='true'">
     <DefineConstants>$(DefineConstants);DEV_BUILD</DefineConstants>
   </PropertyGroup>
+  <!-- The hosted Season 1 package contains only the 1.8.2 runtime modules. -->
+  <PropertyGroup Condition="'$(SyndicateSeason1Only)'=='true'">
+    <DefineConstants>$(DefineConstants);SYNDICATE_SEASON1_ONLY</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <Resource Include="Assets\ice-bg.jpg" />
     <!-- Fortnite Lobby Themes: wallpapers and their card thumbnails (Models/LauncherTheme.cs, ThemeCatalog). -->
