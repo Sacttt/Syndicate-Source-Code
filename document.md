@@ -39,6 +39,14 @@
 - Do not commit `.env`, `jwt.secret`, `tokens.json`, Discord tokens, webhook URLs, TLS private keys, or certificates.
 - A Discord bot token is optional for core backend startup; logs showed the bot login being skipped when `DISCORD_TOKEN` was not set.
 
+## 2A. Launcher backend discovery correction
+
+- User confirmed the backend is installed and has `src/index.js` and `node_modules` at `%USERPROFILE%\\Documents\\Syndicate\\Syndicate-backend`; MongoDB responds on port 27028 and the backend API responds on port 3551.
+- The launcher’s backend candidate list omitted this exact location, even though `dev/update-from-git.ps1` installs the backend there. This caused the generic “The local Syndicate backend didn't start” error before startup could proceed.
+- Fixed `SyndicateBackend.BackendCandidates()` to include `Documents\\Syndicate\\Syndicate-backend`, and updated the missing-backend diagnostic. Node and MongoDB dependency lookup already supports the sibling `Documents\\Syndicate\\Dependencies` directory.
+- Commit: `4f2456afe1ed64ac751341e108a888439a1f6353`.
+- Next verification: successful launcher workflow, then confirm the launcher discovers this backend and starts the matchmaker on port 6969. The user's existing backend currently occupies port 3551; the launcher will replace it with its managed process once discovery succeeds.
+
 ## 3. Verified completed work
 
 ### Backend tests and build detection
