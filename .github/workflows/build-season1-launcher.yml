@@ -71,7 +71,7 @@ jobs:
           $ErrorActionPreference = "Stop"
           $runtimeDlls = "Launcher/SyndicateLauncher/Runtime/dlls"
           $erbium = "SyndicateClassic/game-server/x64/Release/Erbium.dll"
-          $cobalt = "external/Cobalt/Cobalt/x64/Release/Cobalt.dll"
+          $cobalt = "external/Cobalt/x64/Release/Cobalt.dll"
           $menu = "SyndicateMenu/bin/Release/SyndicateMenu.dll"
           if (!(Test-Path -LiteralPath $erbium -PathType Leaf)) { throw "Erbium build output is missing: $erbium" }
           if (!(Test-Path -LiteralPath $cobalt -PathType Leaf)) { throw "Cobalt build output is missing: $cobalt" }
