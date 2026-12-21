@@ -242,7 +242,7 @@ The reviewed files did not reveal an obvious unrelated downloader, credential-st
 
 ## 8. Change log
 
-### 2026-12-21 — Recover legacy launcher WPF resource
+### 2026-12-20 — Recover legacy launcher WPF resource
 
 - `e86ec7f` — restored the explicit embedded-resource reference required by the recovered legacy launcher.
 - `3e9746f` and `5baf5eb` — build script now restores the missing UI resource from an existing runtime assembly when available and runs the window-rendering self-test for development and public builds.
