@@ -221,6 +221,15 @@ The reviewed files did not reveal an obvious unrelated downloader, credential-st
 - The source repository does not provide source for the legacy `memory.dll` or `console.dll` binaries. They should not block the initial 1.8.2 path if version-specific validation is implemented correctly. `Syndicate1040.dll` and `SyndicateConsoleRecovery.dll` are built from the 10.40-only `ServerAndConsole` project and should not be required for 1.8.2.
 - Next implementation steps: (1) make runtime completeness and module hash checks version-aware, with Season 1 requiring Erbium and Cobalt only plus optional menu; (2) add a pinned-source GitHub Actions build for Cobalt; (3) assemble a Season 1 runtime artifact from verified build outputs and the existing backend runtime files; (4) keep 10.40 modules in a separate profile/package.
 
+### Season 1 runtime packaging implementation (2026-12-20)
+
+- `ModuleStartup.RequiredModulesFor(version, includeMenu)` now describes the actual launch path. Chapter 1 builds require `Erbium.dll` and `cobalt.dll`; the 10.40 path additionally requires `console.dll` and `SyndicateConsoleRecovery.dll`; `SyndicateMenu.dll` is optional. The old global list incorrectly required `memory.dll`, `Syndicate1040.dll`, the 10.40 console modules, and the menu for every build.
+- `RuntimeBundle` completeness now checks only the Season 1 core files and manifest. Build-specific module hashes are validated after the selected Fortnite version is known. This removes unrelated 10.40 backend files and binaries from the initial Season 1 bundle gate.
+- Added `.github/workflows/build-season1-launcher.yml`. It checks out Cobalt at pinned commit `0227571f530e701af8837f4b66de3665ae64c152`, verifies its local-backend settings (`127.0.0.1:3551`, Private mode), builds Cobalt, Erbium and SyndicateMenu on a hosted Windows runner, creates a fresh SHA-256 manifest, runs WPF/runtime-bundle tests, and packages a self-contained launcher with provenance and licenses. No DLLs are committed to Git.
+- Cobalt's build output is `external/Cobalt/x64/Release/Cobalt.dll` (not `external/Cobalt/Cobalt/x64/Release/Cobalt.dll`). The first packaging run found this path error after Cobalt and Erbium had compiled; the workflow path was corrected.
+- Runtime recovery now watches only the Season 1 core files and manifest. It restores files that are genuinely absent, but reports antivirus-blocked files without copying them back or adding Defender exclusions. The silent startup exclusion setting and automatic exclusion call were removed.
+- The hosted build creates a candidate package; successful compilation and WPF tests do not prove that Cobalt's hooks or Erbium's compatibility finders work in a real Fortnite 1.8.2 session. In-game validation remains outstanding.
+
 ## 7. Feature work and future improvements
 
 ### Initial milestone: reliable Season 1
