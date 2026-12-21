@@ -71,7 +71,7 @@ internal static class Program
    root.Measure(new Size(996,576));root.Arrange(new Rect(0,0,996,576));root.UpdateLayout();
    foreach(var e in Descendants(root).OfType<FrameworkElement>()){e.BeginAnimation(UIElement.OpacityProperty,null);if(e.RenderTransform is TranslateTransform t)t.BeginAnimation(TranslateTransform.XProperty,null);}
    var scroll=Descendants(root).OfType<ScrollViewer>().First(s=>s.Content is StackPanel);
-   var label=Descendants(root).OfType<TextBlock>().First(t=>t.Text=="Bot difficulty");
+   var label=Descendants(root).OfType<TextBlock>().First(t=>t.Text=="Difficulty");
    var point=label.TransformToAncestor((Visual)scroll.Content).Transform(new Point());scroll.ScrollToVerticalOffset(point.Y);root.UpdateLayout();
    Directory.CreateDirectory(args[0]);Render(root,Path.Combine(args[0],"ui-difficulty.png"));
    var expander=Descendants(root).OfType<Expander>().Single();expander.IsExpanded=true;root.UpdateLayout();
