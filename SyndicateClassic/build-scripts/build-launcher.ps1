@@ -7,7 +7,7 @@
 # -Version: the version the launcher shows ("Launcher v0.4.10", Settings, error reports). The release script
 #           passes the release's version; without it the newest version in public-release\release-notes.json
 #           is used, so the launcher never shows an older number than the release it ships in.
-param([string]$Root = "", [switch]$Public, [string]$OutFile = "", [string]$Version = "")
+param([string]$Root = "", [switch]$Public, [string]$OutFile = "", [string]$Version = "", [string]$WpfResourceAssembly = "")
 $ErrorActionPreference = 'Stop'
 $fixes = $PSScriptRoot
 # Find the Syndicate install (this folder can live anywhere, e.g. the Desktop).
@@ -70,6 +70,16 @@ if ($code -ge 8) {
   Write-Host "Launcher source copied." -ForegroundColor Green
 }
 if (Test-Path (Join-Path $fixes 'source-files')) { Copy-Item -Path (Join-Path $fixes 'source-files\*') -Destination (Join-Path $work 'ProjectTilted') -Force }
+# The legacy window has no XAML authoring file. Its original UI is a preserved compiled WPF
+# resource (SyndicateLauncher.g.resources), recovered from the original runtime assembly.
+# Restore it from a prior launcher DLL when possible; otherwise stop before publishing a blank launcher.
+$resourceRecovery = Join-Path $fixes 'restore-launcher-ui-resource.ps1'
+if (!(Test-Path -LiteralPath $resourceRecovery)) { throw "Missing UI resource recovery helper: $resourceRecovery" }
+& $resourceRecovery -Root $root -SourceDirectory $work -AssemblyPath $WpfResourceAssembly
+$uiResource = Join-Path $work 'SyndicateLauncher.g.resources'
+if (!(Test-Path -LiteralPath $uiResource) -or (Get-Item -LiteralPath $uiResource).Length -lt 8) {
+  throw "The legacy launcher's compiled UI resource is missing or empty: $uiResource. Supply the original runtime DLL/archive or SyndicateLauncher.g.resources; do not publish this build."
+}
 # Stamp the launcher's version (it used to stay at 0.3.40 whatever the release was called).
 if (!$Version) {
   $notesFile = Join-Path (Split-Path $fixes -Parent) 'public-release\release-notes.json'
@@ -328,10 +338,10 @@ try {
   if ($LASTEXITCODE) { throw "Build failed - see the errors above. Nothing was installed. Build folder: $work" }
 } finally { Pop-Location }
 
-# Public build: prove the obfuscated launcher still opens before it is handed out. A broken obfuscation
-# writes FAIL (or never renders), and the build stops here so a broken EXE is never shipped.
-if ($Public) {
-  Step 'Self-testing the obfuscated public launcher'
+# Every build must prove the main WPF window renders. This catches missing compiled UI resources
+# in development builds too, rather than installing a process that stays alive without a window.
+{
+  Step 'Self-testing the launcher window'
   $selfExe = Join-Path $work 'out\SyndicateLauncher.exe'
   if (!(Test-Path $selfExe)) { throw 'The public build produced no SyndicateLauncher.exe to self-test. Nothing was handed out.' }
   $selfTest = Join-Path $work 'selftest.txt'
@@ -340,8 +350,8 @@ if ($Public) {
   if (-not $proc.WaitForExit(60000)) { try { $proc.Kill() } catch {}; throw 'Self-test: the obfuscated launcher did not open within 60 s. It was NOT handed out.' }
   $result = if (Test-Path $selfTest) { (Get-Content -LiteralPath $selfTest -Raw).Trim() } else { 'FAIL no result' }
   Remove-Item -LiteralPath $selfTest -ErrorAction SilentlyContinue
-  if (-not $result.StartsWith('OK')) { throw "Self-test failed on the obfuscated build - it was NOT handed out: $result" }
-  Write-Host "Self-test passed: $result" -ForegroundColor Green
+  if (-not $result.StartsWith('OK')) { throw "Launcher window self-test failed; nothing was installed: $result" }
+  Write-Host "Launcher window self-test passed: $result" -ForegroundColor Green
 }
 
 if ($OutFile) {
