@@ -93,32 +93,25 @@
     <Content Include="Runtime\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
-  <!--
-    Obfuscation post-build step — Release builds only, never DEV_BUILD.
-    Requires the Obfuscar local tool (run once: cd Launcher && dotnet tool restore).
-    obfuscar.xml uses InPath=. and OutPath=.\obf (relative to WorkingDirectory=TargetDir).
-    After Obfuscar finishes, the obfuscated DLL is copied back over the original
-    and the temp obf\ folder is removed. DEV builds skip this entirely.
-  -->
+  <!-- Release obfuscation; the directory argument must not end in a backslash because
+       Windows command-line parsing can consume the closing quote after a trailing slash. -->
   <Target Name="ObfuscateAssembly" AfterTargets="Build"
           Condition="'$(Configuration)' == 'Release' And '$(SyndicateDevBuild)' != 'true' And '$(SkipObfuscation)' != 'true'">
     <PropertyGroup>
       <_ObfDir>$(TargetDir)obf\</_ObfDir>
+      <_ObfInputDir>$([System.String]::Copy('$(TargetDir)').TrimEnd('\'))</_ObfInputDir>
     </PropertyGroup>
     <MakeDir Directories="$(_ObfDir)" />
     <Message Text="[Syndicate] Running Obfuscar on $(TargetName)..." Importance="high" />
-    <Exec Command="pwsh.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)..\build-obfuscate-launcher.ps1&quot; -InputDirectory &quot;$(TargetDir)&quot; -ProjectDirectory &quot;$(MSBuildProjectDirectory)&quot;"
+    <Exec Command="pwsh.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)..\build-obfuscate-launcher.ps1&quot; -InputDirectory &quot;$(_ObfInputDir)&quot; -ProjectDirectory &quot;$(MSBuildProjectDirectory)&quot;"
           WorkingDirectory="$(MSBuildThisFileDirectory).."
           />
-    <!-- Fail the Release build if obfuscation did not run, instead of silently shipping a plain DLL. -->
     <Error Condition="!Exists('$(_ObfDir)SyndicateLauncher.dll')"
            Text="Obfuscation did not produce $(_ObfDir)SyndicateLauncher.dll. Run 'cd Launcher &amp;&amp; dotnet tool restore' and rebuild. A Release build must not ship an unobfuscated launcher." />
-    <!-- Copy the obfuscated DLL back over the original once MSBuild has released its handle -->
     <Copy SourceFiles="$(_ObfDir)SyndicateLauncher.dll"
           DestinationFiles="$(TargetPath)"
           Condition="Exists('$(_ObfDir)SyndicateLauncher.dll')"
           OverwriteReadOnlyFiles="true" />
-    <!-- Keep the symbol map next to the DLL for offline crash-trace decoding -->
     <Copy SourceFiles="$(_ObfDir)Mapping.xml"
           DestinationFolder="$(TargetDir)"
           Condition="Exists('$(_ObfDir)Mapping.xml')" />
