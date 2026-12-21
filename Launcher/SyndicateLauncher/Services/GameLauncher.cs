@@ -660,6 +660,11 @@ public static class GameLauncher
             if (syndicateServer) Record("Bot difficulty: " + SyndicateSkillName(options.Difficulty));
             status("Checking Fortnite's content files...");
             GameInstallation.Validate(build, Runtime, Record);
+            if (build.Version is "1.7.2" or "1.8" or "1.8.2" or "1.11")
+            {
+                status("Preparing the legacy XMPP certificate...");
+                LegacyXmppTrust.Ensure(build.ExecutablePath, build.Version, Record);
+            }
             status("Starting the local login backend...");
             var exchangeCode = await StartBackendAsync(profile, season, status);
             // Syndicate Achievements: matches played with the Syndicate menu on don't count. The backend has to know
