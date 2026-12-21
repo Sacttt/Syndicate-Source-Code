@@ -36,6 +36,7 @@ export function startLegacyXmpp({port=7071,upstream='ws://127.0.0.1:70',host='12
   const legacyIds=new Map();let encrypted=false;
   const forwardStanza=text=>{
    if(/^<starttls\b/.test(text)){
+    console.log('[Legacy XMPP] client requested STARTTLS; context='+Boolean(secureContext)+', encrypted='+encrypted);
     if(!secureContext || encrypted)return close();
     // Wrap the socket right away: waiting for the write callback dropped the game's TLS hello
     // (it arrived while nothing was listening), so the handshake never finished.
@@ -73,7 +74,7 @@ export function startLegacyXmpp({port=7071,upstream='ws://127.0.0.1:70',host='12
   socket.on('error',close);socket.on('close',close);ws.on('error',close);ws.on('close',close);
   ws.on('open',()=>{for(const message of queue)ws.send(message);queue=[];queued=0;});
   ws.on('message',data=>{
-   let text=data.toString();console.log('[Legacy XMPP] outgoing '+(text.match(/<(?!\?)([\w:]+)/)?.[1]||'unknown'));
+   let text=data.toString();const outgoingRoot=text.match(/<(?!\\?)([\\w:]+)/)?.[1]||'unknown';if(outgoingRoot==='stream:features'){console.log('[Legacy XMPP] outgoing stream features: '+(text.includes('<starttls')?'STARTTLS ':'no STARTTLS ')+(text.includes('<mechanism>PLAIN</mechanism>')?'SASL-PLAIN ':'no SASL-PLAIN ')+(text.includes('<mechanisms')?'mechanisms-present':'no mechanisms'));}else console.log('[Legacy XMPP] outgoing '+outgoingRoot);
    if(/^<\?xml/.test(text))text=text.replace(/^<\?xml[^>]*>\s*/,'');
    if(/^<open\b/.test(text))text=text.replace(/^<open\b/,'<stream:stream').replace('xmlns="urn:ietf:params:xml:ns:xmpp-framing"','xmlns="jabber:client" xmlns:stream="http://etherx.jabber.org/streams"').replace(/\/>\s*$/,'>');
    else if(/^<close\b/.test(text))text='</stream:stream>';
