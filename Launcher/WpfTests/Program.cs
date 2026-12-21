@@ -19,6 +19,14 @@ internal static class Program
   int checks=0;void Check(bool b,string text){if(!b)throw new Exception(text);checks++;}
   string temp=Path.Combine(Path.GetTempPath(),"SyndicateDifficultyUi-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(temp);
   var errors=new StringWriter();PresentationTraceSources.DataBindingSource.Listeners.Add(new TextWriterTraceListener(errors));PresentationTraceSources.DataBindingSource.Switch.Level=SourceLevels.Error;
+  Check(GameLauncher.IsSupportedBuild("1.8.2"), "The Season 1 package accepts Fortnite 1.8.2.");
+  Check(!GameLauncher.IsSupportedBuild("1.8") && !GameLauncher.IsSupportedBuild("10.40"),
+   "The Season 1 package rejects other detected builds whose runtime modules are not packaged.");
+  GameLauncher.ValidateBuild(new BuildInfo("1.8.2", 3741772, 1, DetectionSource.GameFiles, "FortniteClient-Win64-Shipping.exe"));
+  bool wrongSeasonOneChangelistRejected = false;
+  try { GameLauncher.ValidateBuild(new BuildInfo("1.8.2", 3741773, 1, DetectionSource.GameFiles, "FortniteClient-Win64-Shipping.exe")); }
+  catch (InvalidOperationException) { wrongSeasonOneChangelistRejected = true; }
+  Check(wrongSeasonOneChangelistRejected, "Season 1 package requires CL-3741772 exactly.");
   var seasonOneModules = ModuleStartup.RequiredModulesFor("1.8.2");
   Check(seasonOneModules.SequenceEqual(new[] { "Erbium.dll", "cobalt.dll" }), "Season 1 requires only Erbium and Cobalt.");
   var seasonOneMenuModules = ModuleStartup.RequiredModulesFor("1.8.2", includeMenu: true);
@@ -86,6 +94,12 @@ internal static class Program
  static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
  {
   for(int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++){var child=VisualTreeHelper.GetChild(parent,i);yield return child;foreach(var next in Descendants(child))yield return next;}
+ }
+ static T? FindAncestor<T>(DependencyObject element) where T : DependencyObject
+ {
+  var current=VisualTreeHelper.GetParent(element);
+  while(current is not null){if(current is T match)return match;current=VisualTreeHelper.GetParent(current);}
+  return null;
  }
  static void Render(FrameworkElement e,string path)
  {
