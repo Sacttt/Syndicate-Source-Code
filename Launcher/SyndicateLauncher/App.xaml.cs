@@ -43,10 +43,6 @@ public partial class App : Application
         Services.LegacyData.Migrate();
         StartupTrace.Mark("legacy migrated");
         var startupSettings = new Services.SettingsService().Load();
-        // Silently try to add Defender exclusions — no UAC prompt, fire-and-forget.
-        // If the launcher is not elevated this is a no-op; the user can use the button in Settings > Launcher & files.
-        if (startupSettings.AutoAddExclusions)
-            _ = Services.DefenderExclusions.TryAddSilentAsync(startupSettings.GameDirectory);
         var theme = startupSettings.Theme ?? new Models.ThemeSettings();
         StartupTrace.Mark("settings loaded");
 
@@ -93,9 +89,8 @@ public partial class App : Application
         if (System.Array.IndexOf(e.Args, "--skip-update") < 0)
             _ = SyndicateLauncher.Services.UpdateChecker.CheckAsync();
 
-        // Runtime recovery: check for missing or AV-quarantined DLLs and
-        // restore them from the embedded bundle silently in the background.
-        // If anything was restored (or failed) a popup appears in the launcher.
+        // Runtime recovery checks only the Season 1 core files. It restores absent
+        // files, but never replaces antivirus-blocked files or changes security settings.
         var recoverySettings = startupSettings; // captured for the closure
         _ = Task.Run(async () =>
         {
@@ -115,11 +110,8 @@ public partial class App : Application
                     {
                         var names = string.Join("\n  \x2022 ", result.Restored);
                         MessageBox.Show(
-                            "Syndicate detected that one or more game files were removed (likely by antivirus) " +
-                            "and has restored them automatically.\n\n" +
-                            "Restored files:\n  \x2022 " + names + "\n\n" +
-                            "These folders have also been re-added to your antivirus exclusion list " +
-                            "so this should not happen again.",
+                            "Syndicate restored missing runtime files from its embedded package.\n\n" +
+                            "Restored files:\n  \x2022 " + names,
                             "Syndicate \x2014 Files Restored",
                             MessageBoxButton.OK,
                             MessageBoxImage.Information);
@@ -128,12 +120,11 @@ public partial class App : Application
                     {
                         var failed = string.Join("\n  \x2022 ", result.Failed);
                         MessageBox.Show(
-                            "Syndicate detected missing game files but could not fully restore them.\n\n" +
-                            "Missing files:\n  \x2022 " + failed + "\n\n" +
+                            "Syndicate found runtime files that are missing or blocked.\n\n" +
+                            "Affected files:\n  \x2022 " + failed + "\n\n" +
                             (result.ErrorMessage is not null ? "Detail: " + result.ErrorMessage + "\n\n" : "") +
-                            "If this keeps happening, re-download the launcher. " +
-                            "You can also try the \x22Add to Antivirus Exclusions\x22 button in " +
-                            "Settings \x2192 Launcher & files.",
+                            "The launcher will not override Windows Security or restore files it has blocked. " +
+                            "Review your security notification and use a trusted build.",
                             "Syndicate \x2014 File Recovery Failed",
                             MessageBoxButton.OK,
                             MessageBoxImage.Warning);
