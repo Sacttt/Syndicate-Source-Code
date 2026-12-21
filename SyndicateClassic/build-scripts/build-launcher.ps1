@@ -341,18 +341,17 @@ try {
 # Every build must prove the main WPF window renders. This catches missing compiled UI resources
 # in development builds too, rather than installing a process that stays alive without a window.
 {
-  Step 'Self-testing the launcher window'
+Step 'Self-testing the launcher window'
   $selfExe = Join-Path $work 'out\SyndicateLauncher.exe'
-  if (!(Test-Path $selfExe)) { throw 'The public build produced no SyndicateLauncher.exe to self-test. Nothing was handed out.' }
+if (!(Test-Path $selfExe)) { throw 'The launcher build produced no SyndicateLauncher.exe to self-test. Nothing was installed.' }
   $selfTest = Join-Path $work 'selftest.txt'
-  Remove-Item -LiteralPath $selfTest -ErrorAction SilentlyContinue
-  $proc = Start-Process $selfExe -ArgumentList '--tilted-selftest', "`"$selfTest`"" -PassThru
-  if (-not $proc.WaitForExit(60000)) { try { $proc.Kill() } catch {}; throw 'Self-test: the obfuscated launcher did not open within 60 s. It was NOT handed out.' }
-  $result = if (Test-Path $selfTest) { (Get-Content -LiteralPath $selfTest -Raw).Trim() } else { 'FAIL no result' }
-  Remove-Item -LiteralPath $selfTest -ErrorAction SilentlyContinue
-  if (-not $result.StartsWith('OK')) { throw "Launcher window self-test failed; nothing was installed: $result" }
-  Write-Host "Launcher window self-test passed: $result" -ForegroundColor Green
-}
+Remove-Item -LiteralPath $selfTest -ErrorAction SilentlyContinue
+$proc = Start-Process $selfExe -ArgumentList '--tilted-selftest', "`"$selfTest`"" -PassThru
+if (-not $proc.WaitForExit(60000)) { try { $proc.Kill() } catch {}; throw 'Launcher window self-test timed out after 60 seconds. Nothing was installed.' }
+$result = if (Test-Path $selfTest) { (Get-Content -LiteralPath $selfTest -Raw).Trim() } else { 'FAIL no result' }
+Remove-Item -LiteralPath $selfTest -ErrorAction SilentlyContinue
+if (-not $result.StartsWith('OK')) { throw "Launcher window self-test failed; nothing was installed: $result" }
+Write-Host "Launcher window self-test passed: $result" -ForegroundColor Green
 
 if ($OutFile) {
   Copy-Item -LiteralPath (Join-Path $work 'out\SyndicateLauncher.dll') -Destination $OutFile -Force
