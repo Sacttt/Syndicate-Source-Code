@@ -237,6 +237,14 @@ The reviewed files did not reveal an obvious unrelated downloader, credential-st
 - CI follow-up: run `50732135974` successfully built Cobalt, Erbium and SyndicateMenu and assembled the runtime, but its WPF test build stopped because the local Obfuscar tool manifest had not been restored. The workflow now runs `dotnet tool restore` from `Launcher` and keeps the normal Release obfuscation guard enabled; it no longer bypasses that guard with a dev-build flag. Follow-up run `50732526337` is pending verification.
 - The hosted build creates a candidate package; successful compilation and WPF tests do not prove that Cobalt's hooks or Erbium's compatibility finders work in a real Fortnite 1.8.2 session. In-game validation remains outstanding.
 
+### 2026-12-21 — Separate launcher tests from Release obfuscation
+
+- Run `50734259229` confirmed Cobalt, Erbium, SyndicateMenu, and Season 1 runtime assembly all succeeded. The failure occurred during the WPF test project's launcher ProjectReference build, before the dedicated publish step.
+- The WPF test project does not need an obfuscated launcher assembly to exercise its tests. Added the `SkipObfuscation` MSBuild property to the launcher obfuscation target and set it only on the WPF test project's ProjectReference.
+- The actual `dotnet publish -c Release` step does not set this property, so Release packaging still runs Obfuscar and still fails closed if the obfuscated assembly is missing.
+- Commits: `bb4d5cd` (add scoped skip property) and `049faa8` (set it for WPF test reference).
+- Verification pending: hosted run must pass WPF tests, then independently complete Release obfuscation, publish, checksum generation, and artifact upload. No package is available yet.
+
 ## 7. Feature work and future improvements
 
 ### Initial milestone: reliable Season 1
