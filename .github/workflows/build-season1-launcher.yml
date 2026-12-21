@@ -14,6 +14,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: season1-launcher-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: windows-latest
@@ -94,6 +98,10 @@ jobs:
           Get-Content -LiteralPath (Join-Path $runtimeDlls "manifest.json")
           Write-Host "Cobalt source commit: $env:COBALT_COMMIT"
 
+      - name: Restore launcher build tools
+        working-directory: Launcher
+        run: dotnet tool restore
+
       - name: Run launcher WPF and runtime-bundle tests
         run: dotnet run --project Launcher/WpfTests/WpfTests.csproj -c Release -- artifacts/WpfTests
 
@@ -105,7 +113,6 @@ jobs:
           -p:IncludeNativeLibrariesForSelfExtract=true
           -p:EnableCompressionInSingleFile=true
           -p:DebugType=none -p:DebugSymbols=false
-          -p:SyndicateDevBuild=true
           -o artifacts/Syndicate-Season1
 
       - name: Add package provenance and licenses
