@@ -171,7 +171,73 @@ The reviewed files did not reveal an obvious unrelated downloader, credential-st
 - Record upstream URLs, release/tag or commit IDs, license files, build configuration, and hashes for every binary dependency.
 - Prefer building dependencies from verified source rather than retaining unexplained precompiled libraries.
 
+### Erbium 1.8.2 compatibility review
+
+- `SDK/Offsets.h` explicitly maps Fortnite CL `3741772` to `FortniteVersion = 1.82`; its engine-version parser normalizes the UE version string, and the expected engine family for this client is UE 4.16.
+- The SDK's early-build object/property layout branches include UE 4.16 handling and the pre-12.10 property offsets. This is encouraging compatibility evidence, but it is not proof that every game-function signature is valid for CL 3741772.
+- `FindEncryptionPatch()` currently tries seven generic byte-pattern signatures. It has no explicit CL 3741772 / Fortnite 1.82 / UE 4.16 branch. The DLL only prints a warning when no pattern is found; it does not abort initialization. Therefore a server window appearing is not sufficient evidence that matchmaking is supported.
+- `FindGameSessionPatch()` uses a generic string-reference path for `Gamephase Step: %s`, with a fallback byte pattern when the string is absent. Its result is optional at the call site. This also needs runtime/build-specific validation.
+- The launcher starts the game host, injects Erbium, and waits for the ready marker under `Runtime/Server`. The intended DLL location is `Runtime/Server/Erbium.dll`.
+- **Not yet verified:** whether the encryption-patch signature matches the actual Fortnite 1.8.2 executable, whether all startup hooks resolve, and whether the host can accept a matchmaking connection.
+- Next diagnostic work: add non-invasive startup logging for detected engine/Fortnite versions and the presence/absence of critical finder results, without changing patch bytes or guessing new signatures. Validate signatures against a legally obtained local 1.8.2 executable before introducing any build-specific pattern.
+
 ### Launcher integration update
+
+- The launcher now looks for the Erbium DLL at `Runtime/Server/Erbium.dll` first. This matches the stable runtime location for the GitHub Actions x64 Release artifact.
+- The old `Erbium-Quality-of-life-changes-main/Erbium/x64/Release/Erbium.dll` path remains as a compatibility fallback for existing standalone installs.
+- If neither file exists, the launcher error now names the expected runtime location.
+- The launcher still injects Erbium into the locally started Fortnite host process and waits for its readiness marker; changing the file path does not itself prove the DLL supports Fortnite 1.8.2.
+- **Not yet runtime-tested:** no DLL was executed as part of this source change.
+
+## 7. Feature work and future improvements
+
+### Initial milestone: reliable Season 1
+
+- [ ] Verify backend startup and MongoDB connection from a clean setup.
+- [ ] Verify 1.8.2 client build detection end-to-end.
+- [ ] Verify XMPP/TLS connectivity with the actual client.
+- [ ] Verify launcher starts the correct 1.8.2 client and matching Erbium server.
+- [ ] Verify encryption patch and matchmaking support on 1.8.2.
+- [ ] Verify login, lobby, matchmaking, and joining a match.
+- [ ] Verify an actual playable match, including map loading, player spawning, inventory, weapons, storm, and match end.
+- [ ] Record each confirmed working feature and known limitation here.
+
+### Multi-version support
+
+- [ ] Design a central version registry with explicit supported / experimental / unavailable status.
+- [ ] Store per-version client build/CL, Unreal version, game-server binary path, backend compatibility, and required settings.
+- [ ] Ensure selecting one version cannot accidentally use another version's offsets, patches, assets, or configuration.
+- [ ] Add automated tests for every supported version and reject unknown build identifiers safely.
+- [ ] Do not mark versions supported until their full launch and gameplay paths have been tested.
+
+### Quality, diagnostics, and maintenance
+
+- [ ] Add clear startup diagnostics for missing dependencies, wrong client build, failed signatures, and port conflicts.
+- [ ] Improve launcher status text so "listed" and "tested/working" are not conflated.
+- [ ] Keep backend tests deterministic and avoid unnecessary external network dependencies.
+- [ ] Add regression tests whenever a bug is fixed.
+- [ ] Document required ports and local firewall behavior.
+- [ ] Review third-party licenses and dependency versions.
+- [ ] Keep build manifests and checksums for release artifacts.
+
+## 8. Change log
+
+Add newest entries first. Include date, commit, what changed, and how it was verified.
+
+### 2026-12-21 — Reproducible Erbium build provenance
+
+- Added pinned GitHub Actions dependencies, read-only repository permission, build manifest, and SHA-256 output.
+- Successful run: `50724647051`, source commit `c85540b`.
+- Verified artifact metadata and file hashes against the workflow output.
+- No local execution of the DLL was performed.
+
+### 2026-12-20 — Initial Season 1 setup and test baseline
+
+- Backend build-detection tests cover 1.8.2 and 1.7.2.
+- User reported 44 backend tests passing.
+- MongoDB and backend were confirmed running locally; launcher built and launched successfully.
+- Legacy XMPP TLS warning and observed port discrepancy remain open investigations.
+
 
 - The launcher now looks for the Erbium DLL at `Runtime/Server/Erbium.dll` first. This matches the stable runtime location for the GitHub Actions x64 Release artifact.
 - The old `Erbium-Quality-of-life-changes-main/Erbium/x64/Release/Erbium.dll` path remains as a compatibility fallback for existing standalone installs.
