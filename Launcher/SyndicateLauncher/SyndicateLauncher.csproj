@@ -102,13 +102,9 @@
       <_ObfDir>$(TargetDir)obf\</_ObfDir>
     </PropertyGroup>
     <MakeDir Directories="$(_ObfDir)" />
-    <Message Text="[Syndicate] Restoring Obfuscar tool..." Importance="high" />
-    <Exec Command="dotnet tool restore"
-          WorkingDirectory="$(MSBuildThisFileDirectory).."
-          ContinueOnError="true" />
     <Message Text="[Syndicate] Running Obfuscar on $(TargetName)..." Importance="high" />
-    <Exec Command="dotnet tool run obfuscar.console &quot;$(MSBuildThisFileDirectory)obfuscar.xml&quot;"
-          WorkingDirectory="$(TargetDir)"
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)..\build-obfuscate-launcher.ps1&quot; -InputDirectory &quot;$(TargetDir)&quot; -ProjectDirectory &quot;$(MSBuildProjectDirectory)&quot;"
+          WorkingDirectory="$(MSBuildThisFileDirectory).."
           ContinueOnError="true" />
     <!-- Fail the Release build if obfuscation did not run, instead of silently shipping a plain DLL. -->
     <Error Condition="!Exists('$(_ObfDir)SyndicateLauncher.dll')"
