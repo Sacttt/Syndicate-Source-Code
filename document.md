@@ -460,3 +460,12 @@ No workflow has been rerun after this batch. The next build should be run once a
 - Trace actual matchmaking allocation and Erbium game-server readiness through to client travel; compile and unit tests do not validate the UE4.16 network protocol.
 - Verify launcher extraction and runtime directory paths against packaged backend files and all module startup checks.
 - Review Cobalt injection assumptions and Erbium's 3741772-specific pattern discovery against the target executable before claiming compatibility.
+
+### 2026-12-21 — Consolidated matchmaking handoff audit follow-up
+
+- Run #39 exposed a malformed direct-play test fixture: the test supplied two literal backslashes followed by n, not a newline. Corrected the fixture to send a real newline; the parser already trims the line ending correctly. Commit: 819ea1c.
+- Traced the local launch-to-matchmaking state handoff. The launcher writes active-build.json and server.json under the backend's Runtime/Server; the matchmaker reads the same runtime directory, checks the matching build/mode, validates the server PID and occupancy freshness, and then checks the ready marker named by server.json. The launcher publishes the matching Port and Ready fields when starting/promoting a host.
+- Found and corrected a remote-host port mismatch: the LAN bridge previously omitted its active game port, and a joining client's session response always advertised port 7777. That is incorrect when fast queue promotes the host running on 7778. The bridge now returns the host's active port, remote playlist tickets retain it, and the session response uses that port. Commits: 0d61ede, 271aecc, 6a2580a.
+- The local matchmaking path remains internally aligned at backend API 3551, matchmaker WebSocket 6969, LAN bridge 3552, and game-server ports 7777/7778. This is a source/configuration audit, not a real network or client test.
+- Remaining protocol blocker: src/Routes/version.js still advertises static Fortnite 18.30 metadata. Do not change it without evidence from requests made by the actual 1.8.2 client.
+- Verification: the corrected backend test suite and all downstream native/WPF/obfuscation/package steps must pass in the next consolidated hosted workflow run. No artifact is approved for local testing until that run completes successfully.
