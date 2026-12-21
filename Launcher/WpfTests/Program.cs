@@ -1,6 +1,7 @@
 using System.IO;
 using System.IO.Compression;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using System.Windows;
@@ -27,6 +28,14 @@ internal static class Program
   try { GameLauncher.ValidateBuild(new BuildInfo("1.8.2", 3741773, 1, DetectionSource.GameFiles, "FortniteClient-Win64-Shipping.exe")); }
   catch (InvalidOperationException) { wrongSeasonOneChangelistRejected = true; }
   Check(wrongSeasonOneChangelistRejected, "Season 1 package requires CL-3741772 exactly.");
+  string tlsDirectory = LegacyXmppTrust.PrepareTlsFiles(Path.Combine(temp, "legacy-xmpp-tls"));
+  using var tlsCertificate = X509Certificate2.CreateFromPemFile(
+   Path.Combine(tlsDirectory, "cert.pem"), Path.Combine(tlsDirectory, "key.pem"));
+  Check(tlsCertificate.HasPrivateKey, "Legacy XMPP TLS certificate has a matching private key.");
+  Check(tlsCertificate.Export(X509ContentType.Cert).Length == LegacyXmppTrust.CertificateByteLength,
+   "Legacy XMPP certificate matches the fixed-size Fortnite trust slot.");
+  Check(tlsCertificate.GetNameInfo(X509NameType.DnsName, false) == "prod.ol.epicgames.com",
+   "Legacy XMPP certificate names the expected loopback service.");
   var seasonOneModules = ModuleStartup.RequiredModulesFor("1.8.2");
   Check(seasonOneModules.SequenceEqual(new[] { "Erbium.dll", "cobalt.dll" }), "Season 1 requires only Erbium and Cobalt.");
   var seasonOneMenuModules = ModuleStartup.RequiredModulesFor("1.8.2", includeMenu: true);
