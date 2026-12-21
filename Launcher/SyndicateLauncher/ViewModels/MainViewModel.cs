@@ -1503,11 +1503,6 @@ public sealed partial class MainViewModel : ViewModelBase
         get => _settings.FastQueue;
         set { if (value == _settings.FastQueue) return; _settings.FastQueue = value; Save(); OnPropertyChanged(); }
     }
-    public bool AutoAddExclusions
-    {
-        get => _settings.AutoAddExclusions;
-        set { if (value == _settings.AutoAddExclusions) return; _settings.AutoAddExclusions = value; Save(); OnPropertyChanged(); }
-    }
     /// <summary>Status text shown below the ADD TO EXCLUSIONS button in Settings &gt; Launcher &amp; files.</summary>
     public string ExclusionStatus
     {
