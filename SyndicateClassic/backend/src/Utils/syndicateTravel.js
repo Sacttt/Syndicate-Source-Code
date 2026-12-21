@@ -158,5 +158,5 @@ export function startSocialRelay(){
    pipe(client,net.connect(7070,'127.0.0.1'),buffer.subarray(at+1));client.resume();};
   client.on('data',onData);client.on('error',()=>{clearTimeout(timer);client.destroy();});
  });
- server.on('error',e=>console.error('[Syndicate lobby relay]',e.code));server.listen(70);
+ server.on('error',e=>console.error('[Syndicate lobby relay]',e.code));server.listen(70);return server;
 }
