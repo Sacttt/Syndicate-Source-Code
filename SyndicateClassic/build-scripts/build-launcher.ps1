@@ -357,12 +357,11 @@ foreach ($name in 'SyndicateLauncher.dll', 'SyndicateLauncher.pdb', 'InstallUpda
   $existing = Join-Path $target $name
   if (Test-Path -LiteralPath $existing) { Copy-Item -LiteralPath $existing -Destination $backup -Force }
 }
-Copy-Item -LiteralPath (Join-Path $work 'out\SyndicateLauncher.dll') -Destination $target -Force
-if (Test-Path (Join-Path $work 'out\SyndicateLauncher.pdb')) { Copy-Item -LiteralPath (Join-Path $work 'out\SyndicateLauncher.pdb') -Destination $target -Force }
-# Controller libraries (loaded by App.cs from this folder).
-foreach ($lib in 'HidSharp.dll', 'Nefarius.ViGEm.Client.dll') {
-  if (Test-Path (Join-Path $work "out\$lib")) { Copy-Item -LiteralPath (Join-Path $work "out\$lib") -Destination $target -Force }
-}
+# Install the complete self-contained publish output. A clean runtime must receive the EXE,
+# dependency metadata, framework files and native libraries, not just the main DLL.
+$publish = Join-Path $work 'out'
+$copyLog = robocopy $publish $target /E /R:2 /W:1 /NFL /NDL /NJH /NP 2>&1
+if ($LASTEXITCODE -ge 8) { throw "Could not install launcher publish output into $target (robocopy code $LASTEXITCODE). Build output remains at $work." }
 Copy-Item -LiteralPath (Join-Path $fixes 'InstallUpdate.ps1') -Destination $target -Force
 # Xbox controller sprint by default (pad-assist\TiltedPadAssist.dll, C++): the launcher loads it into
 # Fortnite for Pre-season to Season 4. Needs Visual Studio's C++ tools; the launcher works without it.
