@@ -11,7 +11,11 @@ on:
       - "Launcher/build-obfuscate-launcher.ps1"
       - "Launcher/.config/dotnet-tools.json"
       - "SyndicateClassic/game-server/**"
-      - "SyndicateClassic/backend/**"
+      - "SyndicateClassic/backend/src/**"
+      - "SyndicateClassic/backend/Matchmaker/**"
+      - "SyndicateClassic/backend/package.json"
+      - "SyndicateClassic/backend/package-lock.json"
+      - "SyndicateClassic/backend/.env.example"
       - "SyndicateMenu/**"
       - ".github/workflows/build-season1-launcher.yml"
 
@@ -44,6 +48,38 @@ jobs:
 
       - name: Set up MSBuild
         uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2
+
+      - name: Run backend regression tests
+        working-directory: SyndicateClassic/backend
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          node --version
+          npm --version
+          npm ci --no-audit --no-fund
+          npm test
+
+      - name: Run Erbium gameplay-rule regression tests
+        working-directory: SyndicateClassic/game-server
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath).Trim()
+          $vcvars = Join-Path $vs "VC\Auxiliary\Build\vcvars64.bat"
+          if (!(Test-Path -LiteralPath $vcvars)) { throw "Visual C++ x64 environment was not found." }
+          $tests = Get-ChildItem "Validation" -Filter "*-test.cpp" -File | Sort-Object Name
+          if ($tests.Count -eq 0) { throw "No Erbium validation tests were found." }
+          foreach ($test in $tests) {
+            $exe = Join-Path $env:RUNNER_TEMP ($test.BaseName + ".exe")
+            $obj = Join-Path $env:RUNNER_TEMP ($test.BaseName + ".obj")
+            $command = 'call "' + $vcvars + '" && cl /nologo /EHsc /std:c++17 "' + $test.FullName + '" /Fo:"' + $obj + '" /Fe:"' + $exe + '"'
+            Write-Host "Compiling and running $($test.Name)"
+            & cmd.exe /d /c $command
+            if ($LASTEXITCODE -ne 0) { throw "Compilation failed for $($test.Name)." }
+            & $exe
+            if ($LASTEXITCODE -ne 0) { throw "Regression test failed: $($test.Name)." }
+          }
 
       - name: Verify Cobalt is configured for the local backend
         shell: pwsh
@@ -135,7 +171,7 @@ jobs:
           Copy-Item -LiteralPath "external/Cobalt/LICENSE" -Destination (Join-Path $licenses "Cobalt-BSD-3-Clause.txt") -Force
           $buildInfo = @(
             "Product: Syndicate Season 1 launcher"
-            "Target: Fortnite 1.8.2 / CL 3741772"
+            "Supported build: Fortnite 1.8.2 / CL 3741772 only"
             "Syndicate source commit: $env:SOURCE_COMMIT"
             "Syndicate source ref: $env:SOURCE_REF"
             "Cobalt source: https://github.com/Milxnor/Cobalt"
