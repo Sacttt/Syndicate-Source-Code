@@ -56,9 +56,13 @@ public static class SyndicateBackend
     {
         string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        string profileDocuments = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Documents");
         yield return Path.Combine(AppContext.BaseDirectory, "Syndicate-backend");
         yield return Path.Combine(local, "SyndicateLauncher", "Syndicate-backend");
-        // The source checkout's UPDATE FROM GIT.cmd installs the backend in Documents\Syndicate.
+        // Windows may redirect MyDocuments to OneDrive while the development kit is installed
+        // in the conventional profile Documents folder. Check both locations.
+        yield return Path.Combine(profileDocuments, "Syndicate", "Syndicate-backend");
         yield return Path.Combine(documents, "Syndicate", "Syndicate-backend");
         // Older Project Tilted installs keep their backend under its old folder name.
         string legacyBackend = "Til" + "ted-backend";
