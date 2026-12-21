@@ -475,3 +475,11 @@ No workflow has been rerun after this batch. The next build should be run once a
 
 
 - Consolidated run #46 passed the complete backend suite (including direct-play and remote-port regression coverage), Erbium gameplay-rule tests, Cobalt build, Erbium build, SyndicateMenu build, and runtime assembly. WPF tests then caught the generated legacy XMPP certificate at 1,146 bytes rather than the required 1,144. Corrected the custom noncritical padding extension from 19 to 17 payload bytes; the next run must confirm the resulting DER length before package publication. Commit: aaf7289.
+
+
+### Erbium 1.8.2 compatibility audit (source-level)
+
+- SDK changelist detection explicitly maps CL 3741772 to FortniteVersion 1.82. The server initialization path resolves and logs the detected Fortnite/Unreal version before installing hooks.
+- Erbium's listener uses the configured FConfiguration::Port for the FURL and disables fallback port attempts when the NetDriver exposes MaxPortCountToTry. This supports the backend/launcher port alignment already documented.
+- The matchmaking encryption patch finder currently tries a sequence of generic byte signatures; it does not have a dedicated CL-3741772 signature or a CL-specific validation test. If no signature matches, Erbium logs that matchmaking is unavailable but continues initialization. Therefore native compilation and source-level detection do not prove 1.8.2 network compatibility. The next real-client test must confirm the signature-found log and successful beacon/session handoff before matchmaking is treated as working.
+- The 1.8.2 binary is not present in the repository or available to this hosted build, so the signature cannot responsibly be guessed or rewritten from source alone. Keep this as an explicit compatibility gate rather than introducing an unverified pattern.
