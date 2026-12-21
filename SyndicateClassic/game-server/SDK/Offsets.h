@@ -169,8 +169,17 @@ namespace SDK
 				break;
 			}
 		}
-		else 
-			VersionInfo.FortniteVersion = std::stod(BuildString.substr(BuildString.rfind(L'-') + 1));
+		else
+		{
+			try
+			{
+				VersionInfo.FortniteVersion = std::stod(BuildString.substr(BuildString.rfind(L'-') + 1));
+			}
+			catch (const std::exception&)
+			{
+				return false;
+			}
+		}
 
 		if (VersionInfo.FortniteVersion <= 0.0)
 			return false;
