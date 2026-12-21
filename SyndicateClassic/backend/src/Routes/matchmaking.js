@@ -31,8 +31,8 @@ function getMatchmakerIp() {
   return `ws://${raw}`;
 }
 
-function getGameServerInfo() {
-  const remote=remoteHost();if(remote)return {serverAddress:remote,serverPort:7777};
+function getGameServerInfo(ticket) {
+  const remote=remoteHost();if(remote)return {serverAddress:remote,serverPort:Number.isInteger(ticket?.serverPort)&&ticket.serverPort>=7777&&ticket.serverPort<=7799?ticket.serverPort:7777};
   const firstServer = (process.env.GAMESERVER_IP || "127.0.0.1:7777")
     .split(",")
     .map((entry) => entry.trim())
@@ -130,7 +130,7 @@ app.get(
         const text=fs.readFileSync(new URL(`../../../Runtime/Server/locker/${name}.loadout`,import.meta.url),'utf8');
         const loadout=Object.fromEntries(text.split(/\r?\n/).filter(Boolean).map(l=>l.split('=')));
         const status=await prepareRemote(req.user.accountId,user.username,loadout,mode,build,teamFill.requestedFill(req.query,mode));
-        ticket=playlists.reserveRemote(mode,req.user.accountId,remoteHost(),status.ticket,undefined,build);
+        ticket=playlists.reserveRemote(mode,req.user.accountId,remoteHost(),status.ticket,undefined,build,status.port);
       }catch(error){return res.status(503).json({errorCode:'errors.com.syndicate.match_host',errorMessage:error.message});}
     }
     // Refresh the saved outfit right before a local match; the game server reads it on spawn.
@@ -184,7 +184,7 @@ app.get(
       // Season 4 party bots invited by this player join their team in the match.
       if(clientBuild(req.headers['user-agent'])==='4.5'){const me=members.find(m=>m.accountId===req.user.accountId)||await User.findOne({accountId:req.user.accountId}).select('username').lean();if(me)writePartyBotsFor(req.user.accountId,me.username,playlists.runtime,live.Pid);}
     }
-    const gameServerInfo = getGameServerInfo();
+    const gameServerInfo = getGameServerInfo(ticket);
 
     res.json({
       id: req.params.sessionId,
