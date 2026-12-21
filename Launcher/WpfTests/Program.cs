@@ -1,4 +1,8 @@
 using System.IO;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -15,6 +19,41 @@ internal static class Program
   int checks=0;void Check(bool b,string text){if(!b)throw new Exception(text);checks++;}
   string temp=Path.Combine(Path.GetTempPath(),"SyndicateDifficultyUi-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(temp);
   var errors=new StringWriter();PresentationTraceSources.DataBindingSource.Listeners.Add(new TextWriterTraceListener(errors));PresentationTraceSources.DataBindingSource.Switch.Level=SourceLevels.Error;
+  var seasonOneModules = ModuleStartup.RequiredModulesFor("1.8.2");
+  Check(seasonOneModules.SequenceEqual(new[] { "Erbium.dll", "cobalt.dll" }), "Season 1 requires only Erbium and Cobalt.");
+  var seasonOneMenuModules = ModuleStartup.RequiredModulesFor("1.8.2", includeMenu: true);
+  Check(seasonOneMenuModules.SequenceEqual(new[] { "Erbium.dll", "cobalt.dll", "SyndicateMenu.dll" }), "Season 1 menu is optional.");
+  var seasonXModules = ModuleStartup.RequiredModulesFor("10.40");
+  Check(seasonXModules.SequenceEqual(new[] { "Erbium.dll", "cobalt.dll", "console.dll", "SyndicateConsoleRecovery.dll" }), "10.40 requires its additional console modules.");
+
+  string bundleRoot = Path.Combine(temp, "bundle-app");
+  string bundleCache = Path.Combine(temp, "bundle-cache");
+  Directory.CreateDirectory(bundleRoot);
+  byte[] erbiumBytes = Encoding.UTF8.GetBytes("test-erbium-module");
+  byte[] cobaltBytes = Encoding.UTF8.GetBytes("test-cobalt-module");
+  var bundleManifest = JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, string>
+  {
+   ["Erbium.dll"] = Convert.ToHexString(SHA256.HashData(erbiumBytes)),
+   ["cobalt.dll"] = Convert.ToHexString(SHA256.HashData(cobaltBytes))
+  });
+  using var bundleStream = new MemoryStream();
+  using (var zip = new ZipArchive(bundleStream, ZipArchiveMode.Create, leaveOpen: true))
+  {
+   void AddEntry(string name, byte[] bytes)
+   {
+    var entry = zip.CreateEntry(name);
+    using var output = entry.Open();
+    output.Write(bytes);
+   }
+   AddEntry("dlls/manifest.json", bundleManifest);
+   AddEntry("dlls/Erbium.dll", erbiumBytes);
+   AddEntry("dlls/cobalt.dll", cobaltBytes);
+  }
+  byte[] bundleBytes = bundleStream.ToArray();
+  string extracted = RuntimeBundle.Resolve(bundleRoot, bundleCache, () => new MemoryStream(bundleBytes));
+  Check(File.Exists(Path.Combine(extracted, "dlls", "Erbium.dll")) && File.Exists(Path.Combine(extracted, "dlls", "cobalt.dll")),
+   "A minimal Season 1 bundle extracts without unrelated 10.40 DLLs or LawinServer files.");
+
   var app=new App();app.InitializeComponent();
   try {
    var store=new SettingsService(temp);var library=new PresetStore(Path.Combine(temp,"Presets"));
