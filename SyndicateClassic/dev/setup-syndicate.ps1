@@ -80,6 +80,25 @@ Step 'Building and installing the launcher'
 & $launcherBuild -Root $root
 if ($LASTEXITCODE -ne 0) { throw "Launcher build failed with exit code $LASTEXITCODE." }
 
+# Add a runtime-local starter that uses the Node.js installation already on PATH.
+$startBackend = Join-Path $root 'START BACKEND.cmd'
+$startContent = @'
+@echo off
+setlocal
+cd /d "%~dp0Syndicate-backend"
+where node >nul 2>nul
+if errorlevel 1 (
+  echo Node.js was not found on PATH. Install Node.js and reopen this window.
+  pause
+  exit /b 1
+)
+node src\index.js
+echo.
+echo Backend stopped. Check the message above.
+pause
+'@
+[IO.File]::WriteAllText($startBackend, $startContent, (New-Object Text.UTF8Encoding($false)))
+
 Step 'Checking MongoDB'
 $mongo = Get-Command mongod -ErrorAction SilentlyContinue
 if ($mongo) {
