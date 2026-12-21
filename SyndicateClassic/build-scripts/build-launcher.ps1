@@ -340,11 +340,10 @@ try {
 
 # Every build must prove the main WPF window renders. This catches missing compiled UI resources
 # in development builds too, rather than installing a process that stays alive without a window.
-{
 Step 'Self-testing the launcher window'
-  $selfExe = Join-Path $work 'out\SyndicateLauncher.exe'
+$selfExe = Join-Path $work 'out\SyndicateLauncher.exe'
 if (!(Test-Path $selfExe)) { throw 'The launcher build produced no SyndicateLauncher.exe to self-test. Nothing was installed.' }
-  $selfTest = Join-Path $work 'selftest.txt'
+$selfTest = Join-Path $work 'selftest.txt'
 Remove-Item -LiteralPath $selfTest -ErrorAction SilentlyContinue
 $proc = Start-Process $selfExe -ArgumentList '--tilted-selftest', "`"$selfTest`"" -PassThru
 if (-not $proc.WaitForExit(60000)) { try { $proc.Kill() } catch {}; throw 'Launcher window self-test timed out after 60 seconds. Nothing was installed.' }
