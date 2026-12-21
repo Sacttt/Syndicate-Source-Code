@@ -168,6 +168,12 @@ public static class LegacyXmppTrust
         }
         if (!hasSubjectKeyIdentifier)
             request.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(request.PublicKey, false));
+        // The legacy Fortnite executable reserves a fixed 1,144-byte DER trust slot.
+        // The reconstructed certificate is 35 bytes shorter than the original template;
+        // this non-critical private extension provides deterministic padding without
+        // changing the subject, SAN, key usage, validity, or public-key properties.
+        request.CertificateExtensions.Add(new X509Extension(
+            new System.Security.Cryptography.Oid("1.3.6.1.4.1.57264.1.1"), new byte[20], false));
 
         var generator = X509SignatureGenerator.CreateForRSA(rsa, RSASignaturePadding.Pkcs1);
         var generated = request.Create(
