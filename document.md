@@ -383,3 +383,10 @@ Add newest entries first. Include date, commit, what changed, and how it was ver
 - The helper had passed `-v:diag` to Obfuscar. The pinned Obfuscar 2.2.38 console accepts the configuration-file path as its command argument; the unsupported verbosity switch was removed.
 - The MSBuild target now invokes PowerShell 7 explicitly and no longer suppresses the helper's failure with `ContinueOnError`, so any subsequent error will be visible in the Actions log.
 - Verification pending: the new hosted Windows run must complete obfuscation, WPF tests, publishing, and artifact upload.
+
+
+### WPF test label mismatch (2026-12-21)
+
+- The Season 1 launcher workflow successfully built Cobalt, Erbium, and SyndicateMenu and assembled the runtime DLL manifest.
+- The WPF test then failed because its offscreen UI test searched for a `TextBlock` with the exact text `Bot difficulty`, while the current launcher XAML labels that section `Difficulty`.
+- Updated the test selector to match the actual XAML label. This is a test/UI drift fix; it does not change launcher behavior or establish game compatibility.
