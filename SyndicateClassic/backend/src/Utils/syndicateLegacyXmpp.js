@@ -1,13 +1,13 @@
 import net from 'node:net';
+import path from 'node:path';
 import tls from 'node:tls';
 import {readFileSync} from 'node:fs';
 import {StringDecoder} from 'node:string_decoder';
 import {WebSocket} from 'ws';
 import sax from 'sax';
-// Self-signed, loopback only (the adapter listens on 127.0.0.1). The launcher installs this exact
-// certificate into 1.7.2/1.8.x as a trusted root (LegacyXmppTrust.cs); keep both in sync.
-// No built-in key ships with the source. Put your own key.pem/cert.pem in Runtime/Server/legacy-xmpp-tls
-// (and trust that cert in the 1.7.2/1.8.2 builds) to enable TLS for those seasons.
+// Self-signed, loopback-only TLS. The modern launcher generates a per-user key/cert pair,
+// installs its certificate into supported legacy clients, and passes the private directory
+// through SYNDICATE_LEGACY_XMPP_TLS_DIR. Manual backend starts may use the Runtime fallback.
 
 const escape=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
 // Text content is re-encoded only where XML requires it. The XMPP server's parser (xml-parser) does not
@@ -17,9 +17,15 @@ const escape=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;')
 export const escapeText=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;');
 export function startLegacyXmpp({port=7071,upstream='ws://127.0.0.1:70',host='127.0.0.1',tlsOptions=null}={}){
  let secureContext=null;
- // Use Runtime/Server/legacy-xmpp-tls/{key,cert}.pem when present; there is no built-in certificate. Without TLS, 1.7.2/1.8.2 never send their login ("XMPP log-in credentials not valid (6)").
- let fileOptions=null;try{fileOptions={key:readFileSync(new URL('../../../Runtime/Server/legacy-xmpp-tls/key.pem',import.meta.url)),cert:readFileSync(new URL('../../../Runtime/Server/legacy-xmpp-tls/cert.pem',import.meta.url))};}catch{}
- try {const options=tlsOptions||fileOptions;if(!options)throw new Error('no key.pem/cert.pem in Runtime/Server/legacy-xmpp-tls');// 1.7.2/1.8.2 (OpenSSL 1.0.2, libjingle) only speak TLS 1.0, which Node refuses by default
+ // Without TLS, 1.7.2/1.8.2 never send their XMPP login ("XMPP log-in credentials not valid (6)").
+ let fileOptions=null;
+ try {
+  const configuredDirectory=process.env.SYNDICATE_LEGACY_XMPP_TLS_DIR;
+  const keyPath=configuredDirectory?path.join(path.resolve(configuredDirectory),'key.pem'):new URL('../../../Runtime/Server/legacy-xmpp-tls/key.pem',import.meta.url);
+  const certPath=configuredDirectory?path.join(path.resolve(configuredDirectory),'cert.pem'):new URL('../../../Runtime/Server/legacy-xmpp-tls/cert.pem',import.meta.url);
+  fileOptions={key:readFileSync(keyPath),cert:readFileSync(certPath)};
+ } catch {}
+ try {const options=tlsOptions||fileOptions;if(!options)throw new Error('no key.pem/cert.pem in the configured legacy XMPP TLS directory');// 1.7.2/1.8.2 (OpenSSL 1.0.2, libjingle) only speak TLS 1.0, which Node refuses by default
   // ("unsupported protocol"). Allow it here; this listener is loopback only.
   secureContext=tls.createSecureContext({minVersion:'TLSv1',ciphers:'DEFAULT:@SECLEVEL=0',...options});}catch(error){console.warn('[Legacy XMPP] TLS setup failed: '+error.message);}
 
