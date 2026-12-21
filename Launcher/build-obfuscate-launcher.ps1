@@ -8,6 +8,7 @@ $ErrorActionPreference = "Stop"
 
 $inputPath = [IO.Path]::GetFullPath($InputDirectory)
 $projectPath = [IO.Path]::GetFullPath($ProjectDirectory)
+$toolRoot = Split-Path -Parent $projectPath
 $outputPath = Join-Path $inputPath "obf"
 $configPath = Join-Path $projectPath "obfuscar.xml"
 $generatedConfig = Join-Path $inputPath "obfuscar.generated.xml"
@@ -54,7 +55,7 @@ $module.SetAttribute("file", '$(InPath)\SyndicateLauncher.dll')
 
 $config.Save($generatedConfig)
 
-Push-Location $projectPath
+Push-Location $toolRoot
 try {
     Write-Host "[Syndicate] Restoring the pinned local Obfuscar tool..."
     & dotnet tool restore
