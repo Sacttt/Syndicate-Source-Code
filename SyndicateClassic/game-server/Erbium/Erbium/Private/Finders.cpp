@@ -133,6 +133,9 @@ uint64_t FindGetNetMode()
         else {
             auto sRef = Memcury::Scanner::FindStringRef(L"PREPHYSBONES").Get();
 
+            if (!sRef)
+                return 0;
+
             for (int i = 0; i < 1000; i++)
             {
                 auto Ptr = (uint8_t*)(sRef - i);
@@ -143,6 +146,9 @@ uint64_t FindGetNetMode()
                     break;
                 }
             }
+
+            if (!GetNetMode)
+                return 0;
 
             for (int i = 0; i < 400; i++)
             {
@@ -328,20 +334,23 @@ uint64_t FindInitListen()
             InitListen = ImageBase + 0x3A5D200;
         else {
             auto sRef = Memcury::Scanner::FindStringRef(L"%s IpNetDriver listening on port %i").Get();
-            int skip = 1;
-            for (int i = 0; i < 2000; i++)
+            if (sRef)
             {
-                auto Ptr = (uint8_t*)(sRef - i);
-
-                if (*Ptr == 0x48 && *(Ptr + 1) == 0x89 && *(Ptr + 2) == 0x5c)
+                int skip = 1;
+                for (int i = 0; i < 2000; i++)
                 {
-                    if (skip > 0)
+                    auto Ptr = (uint8_t*)(sRef - i);
+
+                    if (*Ptr == 0x48 && *(Ptr + 1) == 0x89 && *(Ptr + 2) == 0x5c)
                     {
-                        skip--;
-                        continue;
+                        if (skip > 0)
+                        {
+                            skip--;
+                            continue;
+                        }
+                        InitListen = uint64_t(Ptr);
+                        break;
                     }
-                    InitListen = uint64_t(Ptr);
-                    break;
                 }
             }
         }
@@ -440,7 +449,7 @@ uint64_t FindTickFlush()
             auto sRef = Memcury::Scanner::FindStringRef(L"STAT_NetTickFlush", false).Get();
             if (!sRef && VersionInfo.EngineVersion == 4.20)
                 TickFlush = Memcury::Scanner::FindPattern("4C 8B DC 55 49 8D AB ? ? ? ? 48 81 EC ? ? ? ? 45 0F 29 43 ? 45 0F 29 4B ? 48 8B 05 ? ? ? ? 48").Get();
-            else
+            else if (sRef)
                 for (int i = 0; i < 1000; i++)
                 {
                     auto Ptr = (uint8_t*)(sRef - i);
