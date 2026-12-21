@@ -1,6 +1,7 @@
 #pragma once
 #include "Memcury.h"
 #include <array>
+#include <exception>
 
 namespace SDK
 {
