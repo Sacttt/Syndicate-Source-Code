@@ -179,13 +179,17 @@ The reviewed files did not reveal an obvious unrelated downloader, credential-st
 - `FindGameSessionPatch()` uses a generic string-reference path for `Gamephase Step: %s`, with a fallback byte pattern when the string is absent. Its result is optional at the call site. This also needs runtime/build-specific validation.
 - The launcher starts the game host, injects Erbium, and waits for the ready marker under `Runtime/Server`. The intended DLL location is `Runtime/Server/Erbium.dll`.
 - **Not yet verified:** whether the encryption-patch signature matches the actual Fortnite 1.8.2 executable, whether all startup hooks resolve, and whether the host can accept a matchmaking connection.
-- Added diagnostic log lines after SDK initialization to print the detected Fortnite and Unreal Engine versions, and to explicitly report whether the encryption-patch signature was found. These are observational logs; they do not change signature scanning or patch behavior.
-- New expected log examples:
+- Startup diagnostics now report the detected Fortnite and Unreal Engine versions, plus whether the game-session, TickFlush, InitListen, CreateNetDriver, and GetNetMode finders returned an address. These are presence checks only: a found address is not proof that the signature points to the correct function on CL 3741772.
+- The encryption finder still reports whether one of its seven generic patterns matched. Its patch behavior and candidate patterns remain unchanged pending evidence from the exact 1.8.2 executable.
+- `SDK::Init()` now validates that an engine-version accessor and a parseable engine/build string were found. It rejects missing/invalid/unknown build information before later SDK initialization and hook setup continue.
+- Added null-result guards to the early-build `FindGetNetMode`, `FindInitListen`, and `FindTickFlush` string-reference paths so a missing reference returns an unavailable result instead of scanning from a null address.
+- Expected new log examples:
   - `[Syndicate] Detected Fortnite 1.82 / Unreal Engine 4.16`
+  - `[Syndicate] Finder diagnostics (address found only): GameSessionPatch=found TickFlush=found InitListen=found CreateNetDriver=found GetNetMode=found`
   - `[Syndicate] Encryption patch signature found; matchmaking patch will be applied.`
   - Or `[Syndicate] Encryption patch signature NOT found; matchmaking is unavailable on this build.`
-
-- Next diagnostic work: add non-invasive startup logging for detected engine/Fortnite versions and the presence/absence of critical finder results, without changing patch bytes or guessing new signatures. Validate signatures against a legally obtained local 1.8.2 executable before introducing any build-specific pattern.
+- These changes are source-reviewed only so far. The updated C++ source still needs a successful hosted build; no new DLL has been runtime-tested.
+- Next validation: compare the finder results with the exact legally obtained 1.8.2 executable and confirm function identity before changing any signature or patch byte.
 
 ### Launcher integration update
 
@@ -227,6 +231,14 @@ The reviewed files did not reveal an obvious unrelated downloader, credential-st
 - [ ] Keep build manifests and checksums for release artifacts.
 
 ## 8. Change log
+
+### 2026-12-20 — Harden Season 1 startup diagnostics
+
+- `dc63390` — SDK version detection now validates the engine-version accessor, build-string structure, and parsed version values before continuing initialization.
+- `9007080` — Early-build GetNetMode, InitListen, and TickFlush finder paths now handle missing string references without dereferencing null addresses.
+- `28e2323` — Erbium logs presence/absence for GameSessionPatch, TickFlush, InitListen, CreateNetDriver, and GetNetMode. Existing encryption-patch behavior is unchanged.
+- `d08576d` and `7c0de20` — Malformed build-number parsing is handled safely and the required standard exception declaration is included.
+- Verification status: source changes committed to `chapter-1-season-1-dev`; hosted compilation and runtime signature validation are pending.
 
 Add newest entries first. Include date, commit, what changed, and how it was verified.
 
