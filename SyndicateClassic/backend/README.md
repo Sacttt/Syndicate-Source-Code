@@ -61,6 +61,10 @@ that relay. The example `.env` therefore uses `XMPP_PORT=7070`.
 Fortnite `1.7.2` / `1.8.x` requires the legacy TLS adapter to complete XMPP login.
 The backend expects `key.pem` and `cert.pem` under
 `Runtime/Server/legacy-xmpp-tls`. These files are deliberately not committed.
-The current modern launcher source does not yet install the matching certificate
-into the game executable, so a successful backend startup alone does not establish
-that Season 1 login, friends, invites, or ready-up will work.
+The modern launcher now generates a per-user certificate/key pair under
+`%LOCALAPPDATA%/SyndicateLauncher/LegacyXmppTls`, passes that directory to the
+backend, and replaces the matching legacy trust-root slot in supported game
+executables after retaining a `.tilted-original` backup. The private key is not
+committed or shared. The WPF regression suite validates certificate generation and
+its fixed-size trust slot; actual 1.8.2 TLS login, friends, invites, and ready-up
+still require an in-game test.
