@@ -4175,19 +4175,9 @@
                                                         <!-- Antivirus exclusions -->
                                                         <TextBlock Text="Antivirus" FontSize="13.5" FontWeight="Bold"
                                                                    Foreground="{DynamicResource TextBrush}" />
-                                                        <TextBlock Text="Add Syndicate&amp;#x2019;s files to Windows Defender so they are not flagged or deleted while you play."
+                                                        <TextBlock Text="Syndicate does not change antivirus settings automatically. If Windows Security blocks a file, the launcher reports it instead of replacing or exempting it."
                                                                    FontSize="11.5" Foreground="#8A8A8A" TextWrapping="Wrap" Margin="0,4,0,10" />
 
-                                                        <CheckBox Style="{StaticResource SwitchToggle}" Margin="0,0,0,14"
-                                                                  IsChecked="{Binding AutoAddExclusions}"
-                                                                  AutomationProperties.Name="Add exclusions on startup">
-                                                            <StackPanel>
-                                                                <TextBlock Text="Add exclusions on startup" FontSize="13.5"
-                                                                           FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
-                                                                <TextBlock Text="Silently adds Syndicate&amp;#x2019;s folders to Windows Defender&amp;#x2019;s exclusion list when the launcher opens. Use the button below if you need a prompt."
-                                                                           FontSize="11.5" Foreground="#8A8A8A" TextWrapping="Wrap" Margin="0,3,0,0" />
-                                                            </StackPanel>
-                                                        </CheckBox>
 
                                                         <WrapPanel>
                                                             <Button Content="ADD TO EXCLUSIONS" Style="{StaticResource GhostButton}"
