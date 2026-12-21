@@ -27,7 +27,7 @@ export function startLegacyXmpp({port=7071,upstream='ws://127.0.0.1:70',host='12
  } catch {}
  try {const options=tlsOptions||fileOptions;if(!options)throw new Error('no key.pem/cert.pem in the configured legacy XMPP TLS directory');// 1.7.2/1.8.2 (OpenSSL 1.0.2, libjingle) only speak TLS 1.0, which Node refuses by default
   // ("unsupported protocol"). Allow it here; this listener is loopback only.
-  secureContext=tls.createSecureContext({minVersion:'TLSv1',ciphers:'DEFAULT:@SECLEVEL=0',...options});}catch(error){console.warn('[Legacy XMPP] TLS setup failed: '+error.message);}
+  secureContext=tls.createSecureContext({minVersion:'TLSv1',ciphers:'DEFAULT:@SECLEVEL=0',...options});console.log('[Legacy XMPP] TLS context ready (key '+options.key.length+' bytes, certificate '+options.cert.length+' bytes).');}catch(error){console.warn('[Legacy XMPP] TLS setup failed: '+error.message);}
 
  const server=net.createServer(socket=>{
   console.log('[Legacy XMPP] connection');
@@ -57,7 +57,7 @@ export function startLegacyXmpp({port=7071,upstream='ws://127.0.0.1:70',host='12
   const parser=sax.parser(true,{xmlns:false});
   parser.ondoctype=close;parser.onerror=()=>{console.warn('[Legacy XMPP] parse error');close();};
   parser.onopentag=node=>{
-   if(depth===0)console.log('[Legacy XMPP] incoming '+node.name);
+   if(depth===0)console.log('[Legacy XMPP] incoming '+node.name+(node.name==='auth'?' (SASL payload redacted)':''));
    if(node.name==='stream:stream'){send('<open xmlns="urn:ietf:params:xml:ns:xmpp-framing" to="prod.ol.epicgames.com" version="1.0"/>');return;}
    depth++;stanza+='<'+node.name+Object.entries(node.attributes).map(([k,v])=>' '+k+'="'+escape(v)+'"').join('')+'>';
    if(stanza.length>1048576)close();
