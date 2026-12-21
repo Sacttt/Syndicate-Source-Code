@@ -237,6 +237,7 @@ The reviewed files did not reveal an obvious unrelated downloader, credential-st
 - `dc63390` — SDK version detection now validates the engine-version accessor, build-string structure, and parsed version values before continuing initialization.
 - `9007080` — Early-build GetNetMode, InitListen, and TickFlush finder paths now handle missing string references without dereferencing null addresses.
 - `28e2323` — Erbium logs presence/absence for GameSessionPatch, TickFlush, InitListen, CreateNetDriver, and GetNetMode. Existing encryption-patch behavior is unchanged.
+- `8c9653b` — Network finder diagnostics now reject incomplete GetNetMode call-site and CreateNetDriver prologue matches rather than reporting partial pattern hits as resolved functions.
 - `d08576d` and `7c0de20` — Malformed build-number parsing is handled safely and the required standard exception declaration is included.
 - Verification status: source changes committed to `chapter-1-season-1-dev`; hosted compilation and runtime signature validation are pending.
 
