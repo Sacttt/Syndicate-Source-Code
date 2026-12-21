@@ -472,3 +472,6 @@ No workflow has been rerun after this batch. The next build should be run once a
 
 
 - Added focused regression coverage for remote ticket port retention and invalid game-port rejection. The suite is registered in npm test. Commits: 8d024e2 (IPv4 validation correction), 4e1ca52 (remote port tests), a8b11e5 (test registration). The latest full hosted run must execute these tests before the package is cleared for local testing.
+
+
+- Consolidated run #46 passed the complete backend suite (including direct-play and remote-port regression coverage), Erbium gameplay-rule tests, Cobalt build, Erbium build, SyndicateMenu build, and runtime assembly. WPF tests then caught the generated legacy XMPP certificate at 1,146 bytes rather than the required 1,144. Corrected the custom noncritical padding extension from 19 to 17 payload bytes; the next run must confirm the resulting DER length before package publication. Commit: aaf7289.
