@@ -1,6 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><AssemblyName>SyndicateLauncher</AssemblyName><ApplicationIcon>SyndicateClassic.ico</ApplicationIcon><GenerateAssemblyInfo>false</GenerateAssemblyInfo><OutputType>WinExe</OutputType><UseWPF>true</UseWPF><TargetFramework>net8.0-windows</TargetFramework><LangVersion>12.0</LangVersion><AllowUnsafeBlocks>true</AllowUnsafeBlocks><Nullable>enable</Nullable></PropertyGroup>
-  <ItemGroup><EmbeddedResource Include="SyndicateLauncher.g.resources" LogicalName="SyndicateLauncher.g.resources" /></ItemGroup>
   <ItemGroup><EmbeddedResource Include="SyndicateClassic.ico" LogicalName="SyndicateClassic.Icon.ico" /></ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Assets/season1pass.png" LogicalName="SyndicateClassic.SeasonCard1" />
