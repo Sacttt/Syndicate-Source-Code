@@ -362,6 +362,8 @@ foreach ($name in 'SyndicateLauncher.dll', 'SyndicateLauncher.pdb', 'InstallUpda
 $publish = Join-Path $work 'out'
 $copyLog = robocopy $publish $target /E /R:2 /W:1 /NFL /NDL /NJH /NP 2>&1
 if ($LASTEXITCODE -ge 8) { throw "Could not install launcher publish output into $target (robocopy code $LASTEXITCODE). Build output remains at $work." }
+# Robocopy codes 0-7 indicate success; clear its code so the calling setup script does not mistake it for a build failure.
+$global:LASTEXITCODE = 0
 $updateScript = Join-Path $fixes 'InstallUpdate.ps1'
 if (Test-Path -LiteralPath $updateScript) {
   Copy-Item -LiteralPath $updateScript -Destination $target -Force
