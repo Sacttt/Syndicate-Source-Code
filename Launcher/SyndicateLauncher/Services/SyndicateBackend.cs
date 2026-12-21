@@ -388,6 +388,7 @@ public static class SyndicateBackend
         info.Environment["MATCHMAKER_IP"] = "127.0.0.1:6969";
         info.Environment["GAMESERVER_IP"] = "127.0.0.1:7777";
         info.Environment["MAIN_SEASON"] = mainSeason.ToString();
+        info.Environment["SYNDICATE_LEGACY_XMPP_TLS_DIR"] = LegacyXmppTrust.PrepareTlsFiles();
         // Drives the lobby "Ready" text (hotfix: "${BACKEND_NAME} - Ready"), quit prompt, etc.
         info.Environment["BACKEND_NAME"] = "Syndicate";
         info.Environment["TILTED_BACKEND_LOG"] = Path.Combine(logDirectory, "syndicate-backend.log");
