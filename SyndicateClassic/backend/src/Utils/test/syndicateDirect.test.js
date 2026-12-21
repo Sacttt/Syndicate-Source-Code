@@ -4,7 +4,7 @@ import {socketKeyFromLine} from '../syndicateDirect.js';
 
 test('direct-play socket authentication extracts the complete key',()=>{
  const key='0123456789abcdef0123456789abcdef';
- assert.equal(socketKeyFromLine('SYNDICATE '+key+'\\n'),key);
+ assert.equal(socketKeyFromLine('SYNDICATE '+key+'\n'),key);
 });
 
 test('direct-play socket authentication rejects missing or malformed prefixes',()=>{
