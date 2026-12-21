@@ -103,9 +103,9 @@
     </PropertyGroup>
     <MakeDir Directories="$(_ObfDir)" />
     <Message Text="[Syndicate] Running Obfuscar on $(TargetName)..." Importance="high" />
-    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)..\build-obfuscate-launcher.ps1&quot; -InputDirectory &quot;$(TargetDir)&quot; -ProjectDirectory &quot;$(MSBuildProjectDirectory)&quot;"
+    <Exec Command="pwsh.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)..\build-obfuscate-launcher.ps1&quot; -InputDirectory &quot;$(TargetDir)&quot; -ProjectDirectory &quot;$(MSBuildProjectDirectory)&quot;"
           WorkingDirectory="$(MSBuildThisFileDirectory).."
-          ContinueOnError="true" />
+          />
     <!-- Fail the Release build if obfuscation did not run, instead of silently shipping a plain DLL. -->
     <Error Condition="!Exists('$(_ObfDir)SyndicateLauncher.dll')"
            Text="Obfuscation did not produce $(_ObfDir)SyndicateLauncher.dll. Run 'cd Launcher &amp;&amp; dotnet tool restore' and rebuild. A Release build must not ship an unobfuscated launcher." />
