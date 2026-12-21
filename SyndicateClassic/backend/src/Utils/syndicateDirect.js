@@ -72,6 +72,7 @@ export function directGuard(req,res,next){
 }
 // Raw TCP (the chat relay on port 70): an internet connection must start with "SYNDICATE <key>\n".
 export function directSocketKey(){return guestKey();}
-export function checkSocketLine(remoteAddress,line){return !fromInternet(remoteAddress) || admit(remoteAddress,line.startsWith('SYNDICATE ')?line.slice(7).trim():'','')==='ok';}
+export function socketKeyFromLine(line){return typeof line==='string' && line.startsWith('SYNDICATE ')?line.slice('SYNDICATE '.length).trim():'';}
+export function checkSocketLine(remoteAddress,line){return !fromInternet(remoteAddress) || admit(remoteAddress,socketKeyFromLine(line),'')==='ok';}
 // Headers a guest sends to a direct-play host: the join key and the player's name (shown in the host's Allow prompt).
 export function guestHeaders(name){const k=guestKey();if(!k)return {};const h={[DIRECT_HEADER]:k};if(name)h[NAME_HEADER]=String(name).replace(/[^\w .~-]/g,'').slice(0,32);return h;}
