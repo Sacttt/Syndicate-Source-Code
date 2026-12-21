@@ -429,3 +429,19 @@ No workflow has been rerun after this batch. The next build should be run once a
 - Corrected the backend README: the modern launcher already contains `LegacyXmppTrust`, creates a per-user certificate/key pair, supplies the directory to the backend, and patches the matching trust slot in the selected legacy game executable. The remaining verification is an actual Fortnite 1.8.2 login and XMPP session, not certificate provisioning.
 - Added `ole32.lib` to the standalone Erbium telemetry regression-test link command in CI; the test uses Windows COM GUID functionality.
 - The standalone C++ validation cases are extracted gameplay-rule tests with mock engine types. They are useful regression checks but are not a live game-server integration test.
+
+
+### 2026-12-21 — Consolidated Season 1 audit: Erbium sustain-test boundary corrections
+
+- Workflow run #33 (50804949005) passed all 44 backend regression tests and failed in the standalone Erbium sustain-rule test. All earlier Erbium validation executables in that job passed.
+- The two failures were stale test boundaries, not compiler or runtime failures: the zone-slack test expected a 4-second slack to yield less than 3 seconds even though current tuning subtracts a 1-second safety margin (result: exactly 3 seconds); the open/no-box case used a 2,500-unit enemy distance even though the production rule limits the no-cover quick-use window only below 2,000 units.
+- Updated Validation/sustain-test.cpp to use unambiguous cases: 3.5 seconds of zone slack (3.5 - 1.0 = 2.5 seconds) and 1,800 units for the no-cover opponent-distance limit.
+- Commit: 7c462bb1a0130c1a75872bd26afd594d628cf69d on chapter-1-season-1-dev.
+- Verification: source-level boundary review against BotSustain.h. The consolidated workflow has not yet been rerun; do not treat this as a passing test until CI executes it.
+
+### Consolidated audit scope and next checks
+
+- Review the complete Season 1 execution chain as one system: launcher selection and build validation -> per-user XMPP TLS setup -> backend route/XMPP/matchmaker configuration -> Cobalt injection -> Erbium startup and network patch discovery -> runtime DLL manifest and package publishing.
+- Compare every version/CL, port, module filename, directory, environment variable, and launch argument at both ends of each boundary.
+- Run regression suites only after the source sweep and corrections are grouped. A clean CI build proves build/package consistency, not real Fortnite 1.8.2 protocol or gameplay compatibility.
+- Exclude unrelated 10.40 SDK code and vendored dependencies from Season 1 claims unless a concrete dependency is identified.
