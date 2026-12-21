@@ -390,3 +390,35 @@ Add newest entries first. Include date, commit, what changed, and how it was ver
 - The Season 1 launcher workflow successfully built Cobalt, Erbium, and SyndicateMenu and assembled the runtime DLL manifest.
 - The WPF test then failed because its offscreen UI test searched for a `TextBlock` with the exact text `Bot difficulty`, while the current launcher XAML labels that section `Difficulty`.
 - Updated the test selector to match the actual XAML label. This is a test/UI drift fix; it does not change launcher behavior or establish game compatibility.
+
+
+### Season 1 compatibility audit and batch fixes (2026-12-21)
+
+Audit scope: compatibility-sensitive first-party paths for the 1.8.2 target — modern WPF launcher, WPF test harness, backend build detection/routes/matchmaker, Erbium SDK version mapping, pinned Cobalt configuration, SyndicateMenu SDK initialization, and the hosted build workflow. Vendored libraries and the unrelated 10.40 `ServerAndConsole` implementation were not treated as Season 1 code.
+
+Run #18 (`50802197013`) built Cobalt, Erbium, and SyndicateMenu and assembled the runtime manifest successfully. It failed in the WPF test because the test selected the navigation-pane ScrollViewer, then attempted to transform the Difficulty label (which belongs to the separate content ScrollViewer) to that unrelated visual. The test now finds the label's actual ScrollViewer ancestor.
+
+The audit found and corrected these packaging/test mismatches:
+
+- The Season 1 package previously inherited the general launcher's wider build allow-list even though its runtime manifest contains only Erbium, Cobalt, and the optional Syndicate menu. A compile-time `SyndicateSeason1Only` package setting now restricts this artifact to Fortnite `1.8.2` / CL `3741772`.
+- Season 1 build validation now requires the exact CL, not just a version string.
+- WPF tests now exercise the Season 1 package policy and reject 1.8 / 10.40 as unbundled builds.
+- The backend example XMPP port was stale (`70`); the main XMPP WebSocket listener is configured on `7070`, while port `70` is the local relay and the legacy TLS adapter listens on `7071`. Updated `.env.example` to `XMPP_PORT=7070`.
+- The release-mode missing-backend error incorrectly told users to reinstall a ZIP that does not contain the backend and to add antivirus exclusions. It now points to the repository setup/dev-kit installation and accurately describes what the launcher package contains.
+- The Season 1 workflow now triggers when backend or SyndicateMenu sources change, not only when launcher/Erbium files change.
+
+Compatibility checks that currently align for the target build:
+
+- Build detection maps CL `3741772` to `1.8.2`; Erbium's SDK maps that CL to Fortnite version `1.82`.
+- Backend `clientBuild()` recognizes the Season 1 user-agent markers, and the matchmaker allow-list includes `1.8.2`.
+- Cobalt is pinned to `0227571f530e701af8837f4b66de3665ae64c152` and its settings are checked by CI for local HTTP `127.0.0.1:3551` and Private mode.
+- SyndicateMenu discovers game offsets through runtime reflection rather than requiring the 10.40 offsets table; its menu remains optional for the initial launch path.
+
+Known blockers / verification items — not silently treated as fixed:
+
+- Legacy XMPP for 1.8.x requires TLS. The backend expects `Runtime/Server/legacy-xmpp-tls/key.pem` and `cert.pem`, neither is committed, and the modern launcher does not contain the old launcher's `LegacyXmppTrust` certificate patcher. The earlier `TLS setup failed: no key.pem/cert.pem` warning is therefore a real Season 1 login blocker, not harmless startup noise.
+- `SyndicateClassic/backend/src/Routes/version.js` still returns static `18.30` version metadata. It may be inherited compatibility behavior, but it does not match a 1.8.2 client and needs client-request evidence before changing.
+- Erbium's generic encryption patch discovery has no explicit CL-3741772 branch. A successful compile does not prove that the encryption hook, lobby login, matchmaking, or gameplay works on the 1.8.2 executable.
+- The broader backend allow-list intentionally includes versions that this Season 1 package does not ship modules for. This artifact now rejects those builds; future multi-version packages need their own module manifests and explicit support policy.
+
+No workflow has been rerun after this batch. The next build should be run once after the remaining TLS/version-path review, rather than treating each failed build as a new code-review cycle.
