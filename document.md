@@ -179,6 +179,12 @@ The reviewed files did not reveal an obvious unrelated downloader, credential-st
 - `FindGameSessionPatch()` uses a generic string-reference path for `Gamephase Step: %s`, with a fallback byte pattern when the string is absent. Its result is optional at the call site. This also needs runtime/build-specific validation.
 - The launcher starts the game host, injects Erbium, and waits for the ready marker under `Runtime/Server`. The intended DLL location is `Runtime/Server/Erbium.dll`.
 - **Not yet verified:** whether the encryption-patch signature matches the actual Fortnite 1.8.2 executable, whether all startup hooks resolve, and whether the host can accept a matchmaking connection.
+- Added diagnostic log lines after SDK initialization to print the detected Fortnite and Unreal Engine versions, and to explicitly report whether the encryption-patch signature was found. These are observational logs; they do not change signature scanning or patch behavior.
+- New expected log examples:
+  - `[Syndicate] Detected Fortnite 1.82 / Unreal Engine 4.16`
+  - `[Syndicate] Encryption patch signature found; matchmaking patch will be applied.`
+  - Or `[Syndicate] Encryption patch signature NOT found; matchmaking is unavailable on this build.`
+
 - Next diagnostic work: add non-invasive startup logging for detected engine/Fortnite versions and the presence/absence of critical finder results, without changing patch bytes or guessing new signatures. Validate signatures against a legally obtained local 1.8.2 executable before introducing any build-specific pattern.
 
 ### Launcher integration update
