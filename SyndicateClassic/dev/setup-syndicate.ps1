@@ -42,12 +42,22 @@ Require-Command 'node' 'Install Node.js 24 LTS/current and reopen PowerShell.'
 Require-Command 'npm' 'Install Node.js with npm and reopen PowerShell.'
 Require-Command 'dotnet' 'Install the .NET 8 SDK from https://dotnet.microsoft.com/download/dotnet/8.0.'
 $nodeVersion = (& node --version).Trim()
-$dotnetVersion = (& dotnet --version).Trim()
-Write-Host "Node.js: $nodeVersion"
-Write-Host ".NET SDK: $dotnetVersion"
-if ($dotnetVersion -notmatch '^8\.') {
-  throw "This launcher targets .NET 8, but dotnet selected SDK $dotnetVersion. Install a .NET 8 SDK and rerun."
+$sdkList = @(& dotnet --list-sdks 2>$null)
+if ($LASTEXITCODE -ne 0 -or $sdkList.Count -eq 0) {
+  throw @'
+The dotnet command was found, but no .NET SDKs are installed or visible to this command.
+You may have the .NET Runtime or Desktop Runtime installed; those cannot build the launcher.
+Install the .NET 8 SDK (not just the runtime) from:
+https://dotnet.microsoft.com/download/dotnet/8.0/
+Then close and reopen PowerShell and run SETUP SYNDICATE.cmd again.
+'@
 }
+$net8Sdks = @($sdkList | Where-Object { $_ -match '^8\.[0-9]+\.[0-9]+' })
+if ($net8Sdks.Count -eq 0) {
+  throw "The .NET SDK is installed, but no .NET 8 SDK was found. Detected SDKs: $($sdkList -join ', '). Install .NET 8 SDK from https://dotnet.microsoft.com/download/dotnet/8.0/."
+}
+Write-Host "Node.js: $nodeVersion"
+Write-Host ".NET 8 SDK detected: $($net8Sdks -join ', ')"
 
 $root = [IO.Path]::GetFullPath($Root)
 $backendName = 'Syndicate-backend'
