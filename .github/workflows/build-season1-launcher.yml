@@ -57,6 +57,10 @@ jobs:
         working-directory: SyndicateClassic/game-server
         run: msbuild Erbium.sln /m /t:Erbium /p:Configuration=Release /p:Platform=x64 /nologo /v:minimal
 
+      - name: Build Syndicate menu (x64 Release)
+        working-directory: SyndicateMenu
+        run: msbuild SyndicateMenu.sln /m /t:Build /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /nologo /v:minimal
+
       - name: Assemble the Season 1 runtime
         shell: pwsh
         env:
@@ -68,39 +72,24 @@ jobs:
           $runtimeDlls = "Launcher/SyndicateLauncher/Runtime/dlls"
           $erbium = "SyndicateClassic/game-server/x64/Release/Erbium.dll"
           $cobalt = "external/Cobalt/Cobalt/x64/Release/Cobalt.dll"
+          $menu = "SyndicateMenu/bin/Release/SyndicateMenu.dll"
           if (!(Test-Path -LiteralPath $erbium -PathType Leaf)) { throw "Erbium build output is missing: $erbium" }
           if (!(Test-Path -LiteralPath $cobalt -PathType Leaf)) { throw "Cobalt build output is missing: $cobalt" }
+          if (!(Test-Path -LiteralPath $menu -PathType Leaf)) { throw "Syndicate menu build output is missing: $menu" }
 
           New-Item -ItemType Directory -Path $runtimeDlls -Force | Out-Null
           Copy-Item -LiteralPath $erbium -Destination (Join-Path $runtimeDlls "Erbium.dll") -Force
           Copy-Item -LiteralPath $cobalt -Destination (Join-Path $runtimeDlls "cobalt.dll") -Force
+          Copy-Item -LiteralPath $menu -Destination (Join-Path $runtimeDlls "SyndicateMenu.dll") -Force
 
           $manifest = [ordered]@{}
-          foreach ($name in @("Erbium.dll", "cobalt.dll")) {
+          foreach ($name in @("Erbium.dll", "cobalt.dll", "SyndicateMenu.dll")) {
             $path = Join-Path $runtimeDlls $name
             $manifest[$name] = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
           }
           $json = $manifest | ConvertTo-Json
           [IO.File]::WriteAllText((Join-Path $runtimeDlls "manifest.json"), $json + [Environment]::NewLine, [Text.UTF8Encoding]::new($false))
 
-          $licenses = "artifacts/Syndicate-Season1/licenses"
-          New-Item -ItemType Directory -Path $licenses -Force | Out-Null
-          Copy-Item -LiteralPath "external/Cobalt/LICENSE" -Destination (Join-Path $licenses "Cobalt-BSD-3-Clause.txt") -Force
-
-          $buildInfo = @(
-            "Product: Syndicate Season 1 launcher"
-            "Target: Fortnite 1.8.2 / CL 3741772"
-            "Syndicate source commit: $env:SOURCE_COMMIT"
-            "Syndicate source ref: $env:SOURCE_REF"
-            "Cobalt source: https://github.com/Milxnor/Cobalt"
-            "Cobalt source commit: $env:COBALT_COMMIT"
-            "GitHub Actions run ID: $env:WORKFLOW_RUN_ID"
-            "Build UTC: $([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))"
-            "Runner image: $env:ImageOS $env:ImageVersion"
-            "Included runtime modules: Erbium.dll, cobalt.dll"
-            "Not included: optional SyndicateMenu.dll; 10.40-only modules"
-          )
-          $buildInfo | Set-Content -LiteralPath "artifacts/Syndicate-Season1/build-info.txt" -Encoding utf8
           Write-Host "Season 1 module manifest:"
           Get-Content -LiteralPath (Join-Path $runtimeDlls "manifest.json")
           Write-Host "Cobalt source commit: $env:COBALT_COMMIT"
@@ -119,12 +108,40 @@ jobs:
           -p:SyndicateDevBuild=true
           -o artifacts/Syndicate-Season1
 
+      - name: Add package provenance and licenses
+        shell: pwsh
+        env:
+          SOURCE_COMMIT: ${{ github.sha }}
+          SOURCE_REF: ${{ github.ref }}
+          WORKFLOW_RUN_ID: ${{ github.run_id }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $package = "artifacts/Syndicate-Season1"
+          $licenses = Join-Path $package "licenses"
+          New-Item -ItemType Directory -Path $licenses -Force | Out-Null
+          Copy-Item -LiteralPath "LICENSE" -Destination (Join-Path $licenses "Syndicate-MIT.txt") -Force
+          Copy-Item -LiteralPath "external/Cobalt/LICENSE" -Destination (Join-Path $licenses "Cobalt-BSD-3-Clause.txt") -Force
+          $buildInfo = @(
+            "Product: Syndicate Season 1 launcher"
+            "Target: Fortnite 1.8.2 / CL 3741772"
+            "Syndicate source commit: $env:SOURCE_COMMIT"
+            "Syndicate source ref: $env:SOURCE_REF"
+            "Cobalt source: https://github.com/Milxnor/Cobalt"
+            "Cobalt source commit: $env:COBALT_COMMIT"
+            "GitHub Actions run ID: $env:WORKFLOW_RUN_ID"
+            "Build UTC: $([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))"
+            "Runner image: $env:ImageOS $env:ImageVersion"
+            "Included runtime modules: Erbium.dll, cobalt.dll, SyndicateMenu.dll"
+            "Not included: 10.40-only modules"
+          )
+          $buildInfo | Set-Content -LiteralPath (Join-Path $package "build-info.txt") -Encoding utf8
+
       - name: Generate package checksums
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           $package = "artifacts/Syndicate-Season1"
-          foreach ($name in @("SyndicateLauncher.exe", "Runtime/dlls/Erbium.dll", "Runtime/dlls/cobalt.dll", "Runtime/dlls/manifest.json")) {
+          foreach ($name in @("SyndicateLauncher.exe", "Runtime/dlls/Erbium.dll", "Runtime/dlls/cobalt.dll", "Runtime/dlls/SyndicateMenu.dll", "Runtime/dlls/manifest.json")) {
             $path = Join-Path $package $name
             if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Published package is missing $name" }
           }
@@ -132,6 +149,7 @@ jobs:
             (Join-Path $package "SyndicateLauncher.exe"),
             (Join-Path $package "Runtime/dlls/Erbium.dll"),
             (Join-Path $package "Runtime/dlls/cobalt.dll"),
+            (Join-Path $package "Runtime/dlls/SyndicateMenu.dll"),
             (Join-Path $package "Runtime/dlls/manifest.json")
           )
           $hashes = foreach ($file in $files) {
