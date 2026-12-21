@@ -367,3 +367,11 @@ Add newest entries first. Include date, commit, what changed, and how it was ver
 - Updated `Launcher/build-obfuscate-launcher.ps1` to locate the installed .NET 8 `Microsoft.NETCore.App.Ref` and `Microsoft.WindowsDesktop.App.Ref` packs and add their `ref/net8.0` directories, plus the launcher output directory, as explicit `AssemblySearchPath` entries.
 - Obfuscar now runs with diagnostic verbosity and writes its complete output to `obfuscar.log` for actionable failures.
 - Verification pending: the next hosted Windows workflow run must confirm WPF tests, obfuscation, publish, and artifact upload.
+
+
+### 2026-12-21 — Obfuscar command-line correction
+
+- Run `50733628832` confirmed all native modules and the Season 1 runtime assembly succeed, but the launcher test build still failed during Obfuscar.
+- The helper had passed `-v:diag` to Obfuscar. The pinned Obfuscar 2.2.38 console accepts the configuration-file path as its command argument; the unsupported verbosity switch was removed.
+- The MSBuild target now invokes PowerShell 7 explicitly and no longer suppresses the helper's failure with `ContinueOnError`, so any subsequent error will be visible in the Actions log.
+- Verification pending: the new hosted Windows run must complete obfuscation, WPF tests, publishing, and artifact upload.
