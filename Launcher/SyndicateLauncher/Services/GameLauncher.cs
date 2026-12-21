@@ -251,20 +251,20 @@ public static class GameLauncher
         if (quoted) throw new InvalidOperationException("An extra launch argument has an unclosed quote.");
         if (token.Length > 0) yield return token.ToString();
     }
-    private static void VerifyModules()
+    private static void VerifyModules(string version = "1.8.2", bool includeMenu = false)
     {
         Dictionary<string, string>? hashes;
         try { hashes = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(Runtime, "dlls", "manifest.json"))); }
         catch (JsonException ex) { throw new InvalidOperationException("Syndicate's file manifest is damaged. Extract the complete launcher archive again.", ex); }
         if (hashes is null) throw new InvalidOperationException("Syndicate's file manifest is empty. Extract the complete launcher archive again.");
-        foreach (var name in ModuleStartup.RequiredModules)
+        foreach (var name in ModuleStartup.RequiredModulesFor(version, includeMenu))
         {
             var file = Path.Combine(Runtime, "dlls", name);
             if (!File.Exists(file) || !hashes.TryGetValue(name, out var expected) || !Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file))).Equals(expected, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Bundled module is missing or changed: " + name + ". Extract the complete launcher ZIP again.");
         }
     }
-    public static string CheckRuntime() { VerifyModules(); return Runtime; }
+    public static string CheckRuntime(string version = "1.8.2") { VerifyModules(version); return Runtime; }
     private static Process StartOwnedHidden(ProcessStartInfo info)
     {
         var process = HiddenDesktop.Start(info);
@@ -316,7 +316,6 @@ public static class GameLauncher
         if (IsRunning) throw new InvalidOperationException("This launcher already has a running game. Close it before starting another session.");
         if (Process.GetProcessesByName(Path.GetFileNameWithoutExtension(build.ExecutablePath)).Any())
             throw new InvalidOperationException("Close the running Fortnite client/server before starting a new Syndicate session.");
-        await Task.Run(VerifyModules);
         // Syndicate Studio open (or its Start): SyndicateMenu.dll never loads into a Studio session, so its hooks
         // can't crash the docked game or fight SyndicateStudio.dll.
         bool studioOpen = Studio.StudioSession.Current() is not null;
@@ -326,6 +325,7 @@ public static class GameLauncher
         // in crosshair-only mode (Services/CrosshairService.cs): no menu, keys or game-object hooks.
         bool crosshair = CrosshairService.Enabled && !studioOpen && useClientExtras;
         bool loadMenuDll = enableMenu || crosshair;
+        await Task.Run(() => VerifyModules(build.Version, loadMenuDll));
         if (loadMenuDll) CrosshairService.WriteLoadMode(enableMenu);
 #if DEV_BUILD
         // Save the World, local tutorial (dev launcher, stw-local.txt next to the launcher or in Runtime\Server): your own game loads the
@@ -358,6 +358,11 @@ public static class GameLauncher
             var modules = syndicateServer
                 ? new List<string> { erbium, cobalt }
                 : ModuleStartup.RequiredModules.Where(name => name != ModuleStartup.MenuModule).Select(name => Path.Combine(Runtime, "dlls", name)).ToList();
+            if (syndicateServer && string.Equals(build.Version, "10.40", StringComparison.OrdinalIgnoreCase))
+            {
+                modules.Add(Path.Combine(Runtime, "dlls", "console.dll"));
+                modules.Add(Path.Combine(Runtime, "dlls", "SyndicateConsoleRecovery.dll"));
+            }
             if (syndicateServer && useClientExtras)
             {
                 modules.Add(FindClientModule(ClientModsModule, "TiltedClient.dll"));
