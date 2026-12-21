@@ -209,6 +209,18 @@ The reviewed files did not reveal an obvious unrelated downloader, credential-st
 - The launcher still injects Erbium into the locally started Fortnite host process and waits for its readiness marker; changing the file path does not itself prove the DLL supports Fortnite 1.8.2.
 - **Not yet runtime-tested:** no DLL was executed as part of this source change.
 
+### Modern launcher runtime bundle audit (2026-12-20)
+
+- The modern launcher build fails with "The launcher file bundle is incomplete" because `RuntimeBundle.Required` requires seven DLLs plus 10.40 runtime files, while the clean public source checkout contains only `Runtime/dlls/manifest.json`, not the binary files. The project embeds the Runtime folder at build time, so rebuilding from a source-only checkout cannot manufacture those missing files.
+- The upstream README explicitly says a separate dev-kit ZIP is required for a first-time developer setup; it contains the prebuilt launcher and Runtime files omitted from Git. The source-only checkout is therefore not a complete runtime distribution.
+- Current `GameLauncher` code has a narrower actual launch path for Chapter 1 builds: Erbium is injected into the host, and Cobalt is injected into the player. The 10.40-only client initialization loads `console.dll` and `SyndicateConsoleRecovery.dll`; the static `ModuleStartup.RequiredModules` list nevertheless requires `memory.dll`, `console.dll`, `Syndicate1040.dll`, and `SyndicateConsoleRecovery.dll` for every build. This is an over-broad global requirement and should become version-specific.
+- Erbium has a successful hosted Windows build workflow on this branch (run `50724647051`); this proves compilation and artifact provenance, not runtime safety or 1.8.2 compatibility. The earlier Defender detection remains documented above.
+- Cobalt has an upstream source project at https://github.com/Milxnor/Cobalt, licensed BSD-3-Clause. Its checked-in `settings.h` defaults to HTTP on `127.0.0.1:3551` and `ECobaltUsage::Private`, matching the local backend configuration. The upstream project builds `Cobalt.dll` from `Cobalt.sln` (x64 Release) and requires NuGet package Detours 4.0.1 plus its vendored MinHook dependency. Pin the upstream commit before adding it to CI; do not download or trust an unverified prebuilt DLL.
+- The current manifest's Cobalt hash is `004e13e13d13f9b34936031e9b6cb082664580ec5a6b1f8aca0ea41c43daa6aa`. A public static-analysis record reports the same hash for a file named `cobalt.dll`; this is a hash correlation only, not provenance or a safety verdict.
+- `SyndicateMenu.dll` has source in the repository and is optional for the basic Season 1 launch (loaded only when the menu/crosshair feature is enabled); it can be built separately with the hosted Windows toolchain.
+- The source repository does not provide source for the legacy `memory.dll` or `console.dll` binaries. They should not block the initial 1.8.2 path if version-specific validation is implemented correctly. `Syndicate1040.dll` and `SyndicateConsoleRecovery.dll` are built from the 10.40-only `ServerAndConsole` project and should not be required for 1.8.2.
+- Next implementation steps: (1) make runtime completeness and module hash checks version-aware, with Season 1 requiring Erbium and Cobalt only plus optional menu; (2) add a pinned-source GitHub Actions build for Cobalt; (3) assemble a Season 1 runtime artifact from verified build outputs and the existing backend runtime files; (4) keep 10.40 modules in a separate profile/package.
+
 ## 7. Feature work and future improvements
 
 ### Initial milestone: reliable Season 1
