@@ -416,9 +416,16 @@ Compatibility checks that currently align for the target build:
 
 Known blockers / verification items — not silently treated as fixed:
 
-- Legacy XMPP for 1.8.x requires TLS. The backend expects `Runtime/Server/legacy-xmpp-tls/key.pem` and `cert.pem`, neither is committed, and the modern launcher does not contain the old launcher's `LegacyXmppTrust` certificate patcher. The earlier `TLS setup failed: no key.pem/cert.pem` warning is therefore a real Season 1 login blocker, not harmless startup noise.
+- Legacy XMPP for 1.8.x requires TLS. The modern launcher now generates a per-user key/certificate pair in `%LOCALAPPDATA%/SyndicateLauncher/LegacyXmppTls`, passes the directory to the backend, and patches the matching certificate trust slot in supported game executables while preserving a `.tilted-original` backup. The backend still has a manual-start fallback under `Runtime/Server/legacy-xmpp-tls`; a missing-pair warning in a manually started backend remains expected until that fallback is populated. The automated WPF test validates certificate generation and fixed-size DER output, but actual 1.8.2 TLS negotiation and login are not yet verified in-game.
 - `SyndicateClassic/backend/src/Routes/version.js` still returns static `18.30` version metadata. It may be inherited compatibility behavior, but it does not match a 1.8.2 client and needs client-request evidence before changing.
 - Erbium's generic encryption patch discovery has no explicit CL-3741772 branch. A successful compile does not prove that the encryption hook, lobby login, matchmaking, or gameplay works on the 1.8.2 executable.
 - The broader backend allow-list intentionally includes versions that this Season 1 package does not ship modules for. This artifact now rejects those builds; future multi-version packages need their own module manifests and explicit support policy.
 
 No workflow has been rerun after this batch. The next build should be run once after the remaining TLS/version-path review, rather than treating each failed build as a new code-review cycle.
+
+
+### Additional audit follow-up
+
+- Corrected the backend README: the modern launcher already contains `LegacyXmppTrust`, creates a per-user certificate/key pair, supplies the directory to the backend, and patches the matching trust slot in the selected legacy game executable. The remaining verification is an actual Fortnite 1.8.2 login and XMPP session, not certificate provisioning.
+- Added `ole32.lib` to the standalone Erbium telemetry regression-test link command in CI; the test uses Windows COM GUID functionality.
+- The standalone C++ validation cases are extracted gameplay-rule tests with mock engine types. They are useful regression checks but are not a live game-server integration test.
