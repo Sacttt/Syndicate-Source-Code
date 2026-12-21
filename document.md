@@ -483,3 +483,10 @@ No workflow has been rerun after this batch. The next build should be run once a
 - Erbium's listener uses the configured FConfiguration::Port for the FURL and disables fallback port attempts when the NetDriver exposes MaxPortCountToTry. This supports the backend/launcher port alignment already documented.
 - The matchmaking encryption patch finder currently tries a sequence of generic byte signatures; it does not have a dedicated CL-3741772 signature or a CL-specific validation test. If no signature matches, Erbium logs that matchmaking is unavailable but continues initialization. Therefore native compilation and source-level detection do not prove 1.8.2 network compatibility. The next real-client test must confirm the signature-found log and successful beacon/session handoff before matchmaking is treated as working.
 - The 1.8.2 binary is not present in the repository or available to this hosted build, so the signature cannot responsibly be guessed or rewritten from source alone. Keep this as an explicit compatibility gate rather than introducing an unverified pattern.
+
+### Latest local backend startup verification (2026-12-21)
+
+- User ran `npm install` in `SyndicateClassic/backend`; dependencies installed successfully. npm reported 70 dependency vulnerabilities (12 low, 22 moderate, 21 high, 15 critical) and an unapproved optional install script for bcrypt. Do not run `npm audit fix --force` blindly; review dependency changes separately.
+- User launched the actual JavaScript entry point with `node ./src/index.js`. Verified runtime output: backend listening on port 3551, XMPP listening on port 7070, and MongoDB connected. Discord login was correctly skipped because `DISCORD_TOKEN` is unset.
+- The package's previous `start` and `prod` scripts incorrectly targeted a nonexistent `build/index.js`. Corrected both to launch `src/index.js`, which is the actual source entry point. No TypeScript compilation step is required for this JavaScript backend.
+- The warning about missing `key.pem`/`cert.pem` in `Runtime/Server/legacy-xmpp-tls` remains an open TLS/client-compatibility check; backend startup itself succeeded.
