@@ -96,8 +96,8 @@ internal static class Program
    matchPage.ApplyTemplate();root.UpdateLayout();matchPage.UpdateLayout();
    Check(Descendants(matchPage).OfType<TextBlock>().Any(t=>t.Text=="Difficulty"),
        "The Match & Bots page contains its difficulty section.");
-   Directory.CreateDirectory(args[0]);Render(root,Path.Combine(args[0],"ui-difficulty.png"));
-   var expander=Descendants(root).OfType<Expander>().Single();expander.IsExpanded=true;root.UpdateLayout();
+   Directory.CreateDirectory(args[0]);Render(matchPage,Path.Combine(args[0],"ui-difficulty.png"));
+   var expander=Descendants(matchPage).OfType<Expander>().Single();expander.IsExpanded=true;root.UpdateLayout();
    var items=Descendants(expander).OfType<ItemsControl>().First();items.Measure(new Size(450,double.PositiveInfinity));items.Arrange(new Rect(new Point(),items.DesiredSize));items.UpdateLayout();
    Check(Descendants(items).OfType<Slider>().Count()==20,"All twenty visible sliders have WPF templates.");
    Render(items,Path.Combine(args[0],"ui-all-skills.png"));
