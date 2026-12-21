@@ -8,6 +8,8 @@ on:
     paths:
       - "Launcher/SyndicateLauncher/**"
       - "Launcher/WpfTests/**"
+      - "Launcher/build-obfuscate-launcher.ps1"
+      - "Launcher/.config/dotnet-tools.json"
       - "SyndicateClassic/game-server/**"
       - ".github/workflows/build-season1-launcher.yml"
 
