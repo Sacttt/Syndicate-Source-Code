@@ -357,7 +357,7 @@ public static class GameLauncher
         {
             var modules = syndicateServer
                 ? new List<string> { erbium, cobalt }
-                : ModuleStartup.RequiredModules.Where(name => name != ModuleStartup.MenuModule).Select(name => Path.Combine(Runtime, "dlls", name)).ToList();
+                : ModuleStartup.RequiredModulesFor(build.Version).Select(name => Path.Combine(Runtime, "dlls", name)).ToList();
             if (syndicateServer && string.Equals(build.Version, "10.40", StringComparison.OrdinalIgnoreCase))
             {
                 modules.Add(Path.Combine(Runtime, "dlls", "console.dll"));
