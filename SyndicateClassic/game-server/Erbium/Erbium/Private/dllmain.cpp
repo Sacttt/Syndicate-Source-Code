@@ -334,6 +334,8 @@ void Main()
     printf("Initializing SDK...\n");
     printf("[Syndicate] Selected server playlist: %ls\n", FConfiguration::Playlist);
     SDK::Init();
+    printf("[Syndicate] Detected Fortnite %.2f / Unreal Engine %.2f\n",
+        VersionInfo.FortniteVersion, VersionInfo.EngineVersion);
 
     if constexpr (FConfiguration::bGUI)
     {
@@ -511,9 +513,12 @@ void Main()
 
     auto EncryptionPatch = FindEncryptionPatch();
     if (EncryptionPatch)
+    {
+        printf("[Syndicate] Encryption patch signature found; matchmaking patch will be applied.\n");
         Utils::Patch<uint8_t>(EncryptionPatch, 0x74);
+    }
     else
-        printf("Matchmaking is NOT supported on this version, please make a github issue.\n");
+        printf("[Syndicate] Encryption patch signature NOT found; matchmaking is unavailable on this build.\n");
 
     for (auto& HookFunc : _PostLoadHookFuncs)
         HookFunc();
