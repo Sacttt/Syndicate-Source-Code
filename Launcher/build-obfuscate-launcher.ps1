@@ -98,7 +98,7 @@ try {
     $referencePaths | ForEach-Object { Write-Host "  $_" }
     Write-Host "[Syndicate] Generated Obfuscar config: $generatedConfig"
 
-    & dotnet tool run obfuscar.console -v:diag $generatedConfig 2>&1 |
+    & dotnet tool run obfuscar.console $generatedConfig 2>&1 |
         Tee-Object -FilePath $logPath
     if ($LASTEXITCODE -ne 0) {
         throw "Obfuscar failed with exit code $LASTEXITCODE. Full output: $logPath"
