@@ -111,9 +111,6 @@ public sealed class AppSettings
     public bool PlayStationControllers { get; set; } = true;
     /// <summary>Themes tab: the chosen theme, the player's own themes and the live effects.</summary>
     public ThemeSettings Theme { get; set; } = new();
-    /// <summary>Settings &gt; Launcher &amp; files: silently try to add Syndicate's folders to Windows Defender's
-    /// exclusion list each time the launcher opens. The button in that section always uses a UAC-elevated prompt.</summary>
-    public bool AutoAddExclusions { get; set; } = true;
     /// <summary>Settings &gt; Launcher: show "Playing SYNDICATE" (season, mode, players left) in Discord.</summary>
     public bool DiscordPresence { get; set; } = true;
     /// <summary>Settings &gt; Display &gt; Crosshair: the custom crosshair drawn in game (Services/CrosshairService.cs).</summary>
