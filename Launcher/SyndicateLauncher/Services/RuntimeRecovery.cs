@@ -10,10 +10,9 @@ using System.Threading.Tasks;
 namespace SyndicateLauncher.Services;
 
 /// <summary>
-/// Checks the resolved Runtime folder for missing or AV-quarantined DLLs and
-/// restores them from the embedded Runtime.zip bundle.  After a successful
-/// restore the affected folders are re-added to Defender's exclusion list so
-/// the same files are not flagged again.
+/// Checks the Season 1 runtime for missing or antivirus-blocked files.
+/// Only genuinely absent files are restored from the embedded bundle. Files
+/// blocked by Windows Security are reported and never restored or exempted.
 /// </summary>
 public static class RuntimeRecovery
 {
@@ -34,39 +33,40 @@ public static class RuntimeRecovery
         public RecoveryStatus Status     { get; init; }
         public IReadOnlyList<string> Restored { get; init; } = Array.Empty<string>();
         public IReadOnlyList<string> Failed   { get; init; } = Array.Empty<string>();
+        public IReadOnlyList<string> Blocked  { get; init; } = Array.Empty<string>();
         public string? ErrorMessage           { get; init; }
     }
 
     // ------------------------------------------------------------------ public API
 
     /// <summary>
-    /// Scans <paramref name="runtimeRoot"/>\dlls for every file listed in
-    /// <see cref="ModuleStartup.RequiredModules"/> plus the extra runtime files
-    /// below, and restores any that are absent by extracting them from the
-    /// embedded Runtime.zip.  Defender exclusions are refreshed after a restore.
+    /// Scans the Season 1 core modules and manifest. Absent files may be restored
+    /// from Runtime.zip; antivirus-blocked files are reported without being replaced.
     /// </summary>
     public static async Task<RecoveryResult> CheckAndRestoreAsync(
         string runtimeRoot, string? gameDirectory = null)
     {
         var dllsDir = Path.Combine(runtimeRoot, "dlls");
-        var missing = FindMissing(dllsDir);
-
-        if (missing.Count == 0)
+        var (missing, blocked) = FindMissing(dllsDir);
+        if (missing.Count == 0 && blocked.Count == 0)
             return new RecoveryResult { Status = RecoveryStatus.Clean };
 
-        // Restore from the embedded bundle.
-        var (restored, failed, error) = await Task.Run(() => RestoreFiles(dllsDir, missing));
+        var (restored, failed, error) = missing.Count > 0
+            ? await Task.Run(() => RestoreFiles(dllsDir, missing))
+            : (new List<string>(), new List<string>(), (string?)null);
 
-        // Re-add Defender exclusions for the restored folder so AV does not
-        // immediately re-quarantine the files we just put back.
-        if (restored.Count > 0)
-            await DefenderExclusions.TryAddSilentAsync(gameDirectory);
+        if (blocked.Count > 0)
+        {
+            failed.AddRange(blocked);
+            error = "Windows Security or another antivirus has blocked one or more runtime files. Syndicate will not restore or bypass those blocks.";
+        }
 
         return new RecoveryResult
         {
-            Status      = failed.Count == 0 ? RecoveryStatus.Restored : RecoveryStatus.Failed,
-            Restored    = restored,
-            Failed      = failed,
+            Status = failed.Count == 0 ? RecoveryStatus.Restored : RecoveryStatus.Failed,
+            Restored = restored,
+            Failed = failed,
+            Blocked = blocked,
             ErrorMessage = error,
         };
     }
@@ -74,46 +74,28 @@ public static class RuntimeRecovery
     // ------------------------------------------------------------------ scanning
 
     /// <summary>
-    /// All DLL filenames that must be present in <paramref name="dllsDir"/>.
-    /// Covers every entry in <see cref="ModuleStartup.RequiredModules"/> plus
-    /// the two optional client-side modules that players may still have under
-    /// their old names.
+    /// Files needed for the initial Season 1 launch path before a build is selected.
     /// </summary>
     private static readonly string[] WatchedFiles =
     {
-        // Required game-server / injection modules
-        "memory.dll",
         "Erbium.dll",
         "cobalt.dll",
-        "console.dll",
-        "Syndicate1040.dll",
-        "SyndicateConsoleRecovery.dll",
-        "SyndicateMenu.dll",
-        // Client-side modules (may be absent on first install; restored if in bundle)
-        "SyndicateClient.dll",
-        "SyndicatePadAssist.dll",
-        // manifest is required for the launcher's integrity check
         "manifest.json",
     };
 
-    private static List<string> FindMissing(string dllsDir)
+    private static (List<string> Missing, List<string> Blocked) FindMissing(string dllsDir)
     {
         var missing = new List<string>();
+        var blocked = new List<string>();
         foreach (var name in WatchedFiles)
         {
             var fullPath = Path.Combine(dllsDir, name);
             if (!File.Exists(fullPath))
-            {
                 missing.Add(name);
-                continue;
-            }
-
-            // Even if the file exists, check whether AV has blocked/quarantined it
-            // (Windows returns ERROR_VIRUS_INFECTED / ERROR_VIRUS_DELETED on open).
-            if (IsBlocked(fullPath))
-                missing.Add(name);
+            else if (IsBlocked(fullPath))
+                blocked.Add(name);
         }
-        return missing;
+        return (missing, blocked);
     }
 
     // ------------------------------------------------------------------ restoration
@@ -149,11 +131,6 @@ public static class RuntimeRecovery
 
                 if (entry is null)
                 {
-                    // Some client-side files (SyndicateClient.dll, SyndicatePadAssist.dll)
-                    // may legitimately not be in the bundle — skip silently.
-                    if (IsOptional(name))
-                        continue;
-
                     failed.Add(name);
                     continue;
                 }
@@ -198,15 +175,7 @@ public static class RuntimeRecovery
 
     // ------------------------------------------------------------------ helpers
 
-    private static readonly HashSet<string> OptionalFiles = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "SyndicateClient.dll",
-        "SyndicatePadAssist.dll",
-    };
-
-    private static bool IsOptional(string name) => OptionalFiles.Contains(name);
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr CreateFileW(
         string lpFileName, uint dwDesiredAccess, uint dwShareMode,
         IntPtr lpSecurityAttributes, uint dwCreationDisposition,
