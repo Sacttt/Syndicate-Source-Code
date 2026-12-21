@@ -11,25 +11,32 @@ param([string]$Root = "", [switch]$Public, [string]$OutFile = "", [string]$Versi
 $ErrorActionPreference = 'Stop'
 $fixes = $PSScriptRoot
 # Find the Syndicate install (this folder can live anywhere, e.g. the Desktop).
+function Test-SyndicateRoot([string]$path) {
+  return ($path -and ((Test-Path (Join-Path $path 'Syndicate-backend\src\index.js')) -or (Test-Path (Join-Path $path 'Helix-backend-main\src\index.js'))) -and (Test-Path (Join-Path $path 'Launcher')))
+}
 function Find-SyndicateRoot {
-  if ($Root -and ((Test-Path (Join-Path $Root 'Syndicate-backend\src\index.js')) -or (Test-Path (Join-Path $Root 'Helix-backend-main\src\index.js')))) { return (Resolve-Path $Root).Path }
+  if ($Root -and (Test-SyndicateRoot $Root)) { return (Resolve-Path $Root).Path }
   $candidates = @(
     (Join-Path $PSScriptRoot '..\..'),
     (Join-Path $env:USERPROFILE 'Desktop\fortnite syndicate\Syndicate'),
     (Join-Path $env:LOCALAPPDATA 'Project Tilted')
   )
   foreach ($c in $candidates) {
-    if ($c -and ((Test-Path (Join-Path $c 'Syndicate-backend\src\index.js')) -or (Test-Path (Join-Path $c 'Helix-backend-main\src\index.js'))) -and (Test-Path (Join-Path $c 'Source'))) { return (Resolve-Path $c).Path }
+    if ($c -and (Test-SyndicateRoot $c)) { return (Resolve-Path $c).Path }
   }
   Add-Type -AssemblyName System.Windows.Forms
   $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
-  $dialog.Description = 'Select your "Project Tilted" folder (the one containing Syndicate-backend, Launcher and Source)'
+  $dialog.Description = 'Select your Syndicate runtime folder (containing the backend and Launcher folders)'
   if ($dialog.ShowDialog() -ne 'OK') { throw 'No Syndicate folder selected.' }
-  return $dialog.SelectedPath
+  if (!(Test-SyndicateRoot $dialog.SelectedPath)) { throw 'The selected folder must contain Syndicate-backend\src\index.js (or Helix-backend-main\src\index.js) and Launcher.' }
+  return (Resolve-Path $dialog.SelectedPath).Path
 }
 $root  = Find-SyndicateRoot
 Write-Host "Using Syndicate folder: $root"
-$src   = Join-Path $root 'Source\PublicStandalone040\launcher-source'
+# Prefer the source tracked in this Git checkout. Fall back to the runtime copy only for older release packages.
+$repoSource = Join-Path (Split-Path $fixes -Parent) 'launcher\launcher-source'
+$legacySource = Join-Path $root 'Source\PublicStandalone040\launcher-source'
+$src = if (Test-Path (Join-Path $repoSource 'SyndicateLauncher.original.csproj')) { $repoSource } else { $legacySource }
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $work  = Join-Path $env:TEMP "SyndicateLauncherBuild-$stamp"
 $target= Join-Path $root 'Launcher'
@@ -40,7 +47,7 @@ if (!$OutFile -and (Get-Process SyndicateLauncher -ErrorAction SilentlyContinue)
 if (!(Get-Command dotnet -ErrorAction SilentlyContinue)) { throw 'The .NET 8 SDK is required: https://dotnet.microsoft.com/download/dotnet/8.0' }
 
 Step 'Copying launcher source'
-if (!(Test-Path -LiteralPath $src)) { throw "Launcher source not found: $src (pick the Syndicate folder that has Source\PublicStandalone040\launcher-source)." }
+if (!(Test-Path -LiteralPath (Join-Path $src 'SyndicateLauncher.original.csproj'))) { throw "Launcher project not found: $src\SyndicateLauncher.original.csproj. The Git checkout or legacy runtime source is incomplete." }
 $copyLog = robocopy $src $work /MIR /XD bin obj publish /R:2 /W:1 /NFL /NDL /NJH /NP 2>&1
 $code = $LASTEXITCODE
 if ($code -ge 8) {
