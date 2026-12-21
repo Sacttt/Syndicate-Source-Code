@@ -1,0 +1,221 @@
+# Syndicate Development Notes
+
+> Living project log for decisions, known issues, completed work, security observations, and future tasks.
+>
+> **Active development branch:** `chapter-1-season-1-dev`
+>
+> **Current target:** Fortnite Chapter 1 Season 1, client build **1.8.2** (CL 3741772, Unreal Engine 4.16).
+>
+> Keep this document updated when a bug is fixed, a feature is added, an important decision is made, or an investigation produces a useful result. Distinguish verified facts from assumptions and open questions.
+
+## 1. Project direction and working rules
+
+- Use `SyndicateClassic/` as the starting point for the Season 1 implementation. The repository root product targets a later Chapter 1 build and is not the initial Season 1 foundation.
+- Initial goal: get a reliable local Season 1 (1.8.2) backend and game server working, then verify login, lobby, matchmaking, match joining, and actual gameplay.
+- Later goal: add a version-selection system so supported Fortnite versions can be selected independently, with per-version configuration and compatibility handling. Do not claim a version is supported merely because it appears in the launcher.
+- Make development changes on `chapter-1-season-1-dev`. Do not make project changes on `main` unless explicitly agreed.
+- Prefer small, reviewable commits and automated tests. Do not commit secrets, credentials, personal data, player data, game files, generated binaries, or build output.
+- Never claim a local Windows build or test passed unless it was actually run and its output was checked. GitHub Actions results and user-run local results should be recorded separately.
+
+## 2. Current environment and setup
+
+### Confirmed working
+
+- Windows development machine.
+- Node.js v24.18.0.
+- .NET SDK 8 installed.
+- MongoDB installed and running as a Windows service.
+- MongoDB Compass installed.
+- Local MongoDB configured for loopback access on port **27028**.
+- Syndicate backend starts and connects to MongoDB.
+- Launcher builds through the repository setup scripts and launches successfully.
+- Backend listens on port **3551**.
+
+### Runtime configuration notes
+
+- Backend configuration is based on `SyndicateClassic/backend/.env.example`; local runtime uses its own untracked `.env`.
+- Example MongoDB URI: `mongodb://127.0.0.1:27028/project_tilted`.
+- Matchmaker and game-server defaults in the example configuration are local addresses.
+- Do not commit `.env`, `jwt.secret`, `tokens.json`, Discord tokens, webhook URLs, TLS private keys, or certificates.
+- A Discord bot token is optional for core backend startup; logs showed the bot login being skipped when `DISCORD_TOKEN` was not set.
+
+## 3. Verified completed work
+
+### Backend tests and build detection
+
+- Added automated coverage for Fortnite 1.8.2 build detection and included it in the backend test command.
+- Added automated coverage for Fortnite 1.7.2 build detection.
+- Telemetry tests were adjusted to use a test relay rather than depending on an external relay.
+- Last user-reported backend test result: **44 tests passed, 0 failed**. This result was reported after the 1.7.2 build-detection tests were added; rerun tests after later backend changes.
+
+Relevant commits on `chapter-1-season-1-dev`:
+- `6aa8cdf` — test coverage for Fortnite 1.8.2 build detection.
+- `78db684` — include build compatibility tests in `npm test`.
+- `6af1cf8` — telemetry test isolation fixes.
+- `a10a061` — test coverage for Fortnite 1.7.2 build detection.
+
+### Setup and launcher
+
+- Added first-time Windows runtime setup script: `SyndicateClassic/dev/setup-syndicate.ps1`.
+- Added `SyndicateClassic/SETUP SYNDICATE.cmd` as the setup entry point.
+- Setup installs backend dependencies, creates the local runtime structure, and builds/installs the launcher.
+- Fixed WPF resource generation, optional updater copying, and robocopy exit-code handling.
+- User confirmed the launcher built and runs successfully.
+
+Relevant commits:
+- `9132579` — build launcher from checked-out source.
+- `f58c118` — install complete self-contained launcher output.
+- `166841a` — first-time runtime setup.
+- `03a7c6b` — Windows setup launcher.
+- `d9162df` — backend startup shortcut.
+- `a280759` — allow WPF to generate launcher resources.
+- `9e451a8` — safely skip missing optional updater.
+- `f6ff8f3` — treat successful robocopy results as success.
+
+## 4. Season 1 compatibility facts and open questions
+
+### Known build mappings
+
+| Fortnite client | CL | Unreal Engine | Backend mapping |
+|---|---:|---|---|
+| 1.7.2 | 3700114 | 4.16 | Season 1, build 1.72 |
+| 1.8.2 | 3741772 | 4.16 | Season 1, build 1.82 |
+| 1.8 | 3724489 | Verify | Existing legacy mapping |
+
+The backend build-detection tests cover the exact CLs and reject nearby invalid CL values.
+
+### Investigate before declaring Season 1 fully working
+
+- **Game-server encryption patch:** Erbium's `FindEncryptionPatch()` uses signatures to locate a patch. Startup can report that matchmaking is unsupported if the signature is not found. Confirm compatibility with 1.8.2 / CL 3741772.
+- **Version API metadata:** `SyndicateClassic/backend/src/Routes/version.js` was observed returning static 18.30 metadata, while build detection recognizes 1.8.2. Determine what the 1.8.2 client expects from this endpoint and return accurate metadata without breaking other clients.
+- **Main season configuration:** `.env.example` currently specifies `MAIN_SEASON=4`. Its actual runtime effect was not established. Trace all uses before changing it to Season 1.
+- **Launcher availability labels:** The launcher lists multiple versions as available, but this is not proof that each version's backend and game-server paths work. Add accurate compatibility/status indicators.
+- **Launcher game-server path:** Legacy launcher code expects Erbium at `Erbium-Quality-of-life-changes-main\\Erbium\\x64\\Release\\Erbium.dll`. Check and correct this path as part of integrating the reproducible build artifact.
+- **Version-specific settings:** Keep build IDs, game-server binaries, backend behavior, and configuration separated by version as the multi-version system is designed.
+
+## 5. Backend runtime observations
+
+A user-run backend session successfully reported:
+- Backend listening on port 3551.
+- MongoDB connected.
+- Discord bot login skipped because no token was configured.
+- Legacy XMPP reported listening on port 7070.
+
+Open questions:
+- Documentation and code comments refer to legacy XMPP TCP/TLS and WebSocket ports including 7071 and 70, while the observed runtime log said 7070. Trace the actual listeners, forwarding, and client configuration; document the authoritative port mapping.
+- TLS startup warned that `key.pem` and `cert.pem` were absent from `Runtime/Server/legacy-xmpp-tls`. Determine whether TLS is required for the intended 1.8.2 client and provide a safe local certificate-generation/setup path if needed. Do not copy private keys from the repository or use a shared embedded private key.
+- Confirm the XMPP connection from the actual 1.8.2 client, not just that the backend process starts.
+
+## 6. Erbium build and Windows Defender investigation
+
+### Build workflow
+
+A root GitHub Actions workflow now builds Erbium on a hosted Windows runner:
+
+- Workflow: `.github/workflows/build-erbium.yml`
+- Build: MSBuild, `Erbium.sln`, x64 Release.
+- Build actions are pinned to commit hashes.
+- Workflow checks that `Erbium.dll` exists and generates `build-info.txt` and `SHA256SUMS.txt`.
+- Artifact name: `Erbium-x64-Release`.
+- Artifact retention: 30 days.
+
+Successful verified run:
+- Run ID: `50724647051`
+- Source commit: `c85540b4668cfba136445f4a23ab5599b7261936`
+- Branch: `chapter-1-season-1-dev`
+- Conclusion: success; build, manifest, checksum, and upload steps all succeeded.
+- Artifact ID: `17404849571`
+
+Recorded hashes from the successful run:
+- `Erbium.dll`: `ef143dcf3523d448234937ccc430e42a4f5e33391c0ad577774981b3d50b2bf4`
+- `Erbium.pdb`: `2b78bc0cb49ef4d641b5214a50cd29396c448c9951b6c778a879ffd8808ffcb3`
+- GitHub artifact ZIP digest: `sha256:88e961fcd3c1330f947183ec844c2d403a54e6b8858eaa02acdad4266acab736`
+
+The artifact's archive digest and the DLL/PDB hashes were independently checked against the workflow output. This confirms artifact integrity and provenance for that run; it does **not** prove the binary is benign.
+
+### Defender detection
+
+- Windows Defender reported `Trojan:Win32/Wacatac.B!ml` (threat ID 2147735505) against the Erbium build artifact.
+- The user reported that the detection occurred after the artifact download completed; the user did not extract or execute the DLL.
+- The user has observed that other similar private-server/game-server projects also experience Defender detections and considers a false positive likely.
+- This is plausible: Erbium uses game-process memory scanning/patching and function hooks, which can resemble behaviors used by malware heuristics. The `!ml` suffix indicates a machine-learning classification.
+- Similar detections in related projects are useful context, but do not independently establish that this specific binary is safe.
+- Current assessment: **likely false positive is a working hypothesis, not a verified conclusion**.
+- Do not recommend disabling Defender, restoring quarantined files, adding exclusions, or executing the artifact as a way to bypass the detection.
+- If further confirmation is needed, submit the file to Microsoft for false-positive analysis using Microsoft's official submission process, following the user's security/privacy preferences. Do not upload private or sensitive files to public scanning services without consent.
+
+Microsoft threat information supplied by the user:
+https://www.microsoft.com/en-us/wdsi/threats/malware-encyclopedia-description?name=Trojan%3AWin32%2FWacatac.B!ml&threatid=2147735505
+
+### Preliminary source review
+
+Reviewed selected Erbium startup, finder, GUI, event, late-game, crash reporter, network driver, configuration, and Fortnite gameplay source files.
+
+Observed expected game-server behavior:
+- Scans and patches memory in the Fortnite game process.
+- Uses MinHook for function hooking.
+- Uses Windows memory APIs such as `VirtualProtect`, `VirtualAlloc`, and `ReadProcessMemory`.
+- Starts a server GUI thread.
+- Includes crash-reporting behavior that can suspend threads and terminate the game process after a fatal failure.
+- Can call the local Syndicate backend at `127.0.0.1:3551`.
+- Contains optional Discord webhook support; the default configured webhook URL is empty.
+
+The reviewed files did not reveal an obvious unrelated downloader, credential-stealing path, browser-data collection, persistence mechanism, or remote injection into unrelated processes. This was a **preliminary, incomplete source review**, not a full security audit. It does not prove the compiled DLL is safe.
+
+### Dependencies requiring provenance work
+
+- Dear ImGui: source files are included; identify the exact upstream revision and preserve its license.
+- MinHook: API header and precompiled `minhook.lib` are present. The project links the precompiled library. Identify its exact source revision and rebuild from audited source if practical.
+- libcurl: included `curlver.h` identifies `7.85.0-DEV`; `libcurl.lib` is precompiled. Establish the exact source revision, build options, and linkage.
+- zlib: `zlib.lib` is precompiled; establish its version and provenance.
+- Record upstream URLs, release/tag or commit IDs, license files, build configuration, and hashes for every binary dependency.
+- Prefer building dependencies from verified source rather than retaining unexplained precompiled libraries.
+
+## 7. Feature work and future improvements
+
+### Initial milestone: reliable Season 1
+
+- [ ] Verify backend startup and MongoDB connection from a clean setup.
+- [ ] Verify 1.8.2 client build detection end-to-end.
+- [ ] Verify XMPP/TLS connectivity with the actual client.
+- [ ] Verify launcher starts the correct 1.8.2 client and matching Erbium server.
+- [ ] Verify encryption patch and matchmaking support on 1.8.2.
+- [ ] Verify login, lobby, matchmaking, and joining a match.
+- [ ] Verify an actual playable match, including map loading, player spawning, inventory, weapons, storm, and match end.
+- [ ] Record each confirmed working feature and known limitation here.
+
+### Multi-version support
+
+- [ ] Design a central version registry with explicit supported / experimental / unavailable status.
+- [ ] Store per-version client build/CL, Unreal version, game-server binary path, backend compatibility, and required settings.
+- [ ] Ensure selecting one version cannot accidentally use another version's offsets, patches, assets, or configuration.
+- [ ] Add automated tests for every supported version and reject unknown build identifiers safely.
+- [ ] Do not mark versions supported until their full launch and gameplay paths have been tested.
+
+### Quality, diagnostics, and maintenance
+
+- [ ] Add clear startup diagnostics for missing dependencies, wrong client build, failed signatures, and port conflicts.
+- [ ] Improve launcher status text so "listed" and "tested/working" are not conflated.
+- [ ] Keep backend tests deterministic and avoid unnecessary external network dependencies.
+- [ ] Add regression tests whenever a bug is fixed.
+- [ ] Document required ports and local firewall behavior.
+- [ ] Review third-party licenses and dependency versions.
+- [ ] Keep build manifests and checksums for release artifacts.
+
+## 8. Change log
+
+Add newest entries first. Include date, commit, what changed, and how it was verified.
+
+### 2026-12-21 — Reproducible Erbium build provenance
+
+- Added pinned GitHub Actions dependencies, read-only repository permission, build manifest, and SHA-256 output.
+- Successful run: `50724647051`, source commit `c85540b`.
+- Verified artifact metadata and file hashes against the workflow output.
+- No local execution of the DLL was performed.
+
+### 2026-12-20 — Initial Season 1 setup and test baseline
+
+- Backend build-detection tests cover 1.8.2 and 1.7.2.
+- User reported 44 backend tests passing.
+- MongoDB and backend were confirmed running locally; launcher built and launched successfully.
+- Legacy XMPP TLS warning and observed port discrepancy remain open investigations.
