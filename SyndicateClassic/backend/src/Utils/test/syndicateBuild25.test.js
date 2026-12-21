@@ -22,6 +22,19 @@ test('2.5 identifies the exact client without aliasing it to 1.11',()=>{
  assert.equal(isSeasonTwoBuild('3.5.1'),false);
 });
 
+test('1.7.2 identifies the pre-season client by its exact changelist',()=>{
+ for(const agent of [
+  'Fortnite/++Fortnite+Release-Live-CL-3700114 Windows/10',
+  'Fortnite/++Fortnite+Release-Cert-CL-3700114 Windows/10',
+  'Fortnite/4.16-3700114+++Fortnite+Release-Live',
+  'Fortnite/4.16-3700114+++Fortnite+Release-Cert'
+ ]) assert.equal(clientBuild(agent),'1.7.2');
+ assert.equal(clientBuild('Fortnite/++Fortnite+Release-Live-CL-37001140'),null);
+ assert.equal(clientBuild('Fortnite/++Fortnite+Release-Live-CL-3700115'),null);
+ assert.equal(clientBuild('Fortnite/++Fortnite+Release-Live-CL-3724489'),'1.8');
+ assert.equal(isSeasonTwoBuild('1.7.2'),false);
+});
+
 test('1.8.2 identifies the Season 1 client by its exact changelist',()=>{
  for(const agent of [
   'Fortnite/++Fortnite+Release-Live-CL-3741772 Windows/10',
