@@ -50,7 +50,7 @@ $module = $config.SelectSingleNode("/Obfuscator/Module[@file]")
 if ($null -eq $module) {
     throw "Obfuscar configuration does not contain a Module element."
 }
-$module.SetAttribute("file", "$(InPath)\SyndicateLauncher.dll")
+$module.SetAttribute("file", '$(InPath)\SyndicateLauncher.dll')
 
 $config.Save($generatedConfig)
 
