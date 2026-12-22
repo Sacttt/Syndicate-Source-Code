@@ -1,3 +1,5 @@
+# **New Project Server ReTilted: https://discord.gg/retilted**
+
 # Syndicate Source Code
 
 The full source of Syndicate, a private Fortnite server project for Chapter 1 (Season X / 10.40 base, plus Erbium-based Chapter 1 seasons): launcher, game servers, bot AI, backend and the in-game Syndicate menu. The project is finished and released as-is for the community.
@@ -44,3 +46,9 @@ The first time, the host makes the `Syndicate` folder from an existing Syndicate
 - **Launcher:** open `Launcher/SyndicateLauncher.sln` and build, or run `Launcher/build.bat`.
 
 Build output (`bin/`, `obj/`, `x64/`, `dist/`), `.exe` and `.dll` files are not tracked. The launcher's runtime expects the built `Syndicate1040.dll` and other DLLs in `Launcher/SyndicateLauncher/Runtime/dlls/` and the backend executable in `Launcher/SyndicateLauncher/Runtime/backend/`. Publish built binaries as GitHub Releases.
+
+
+
+
+# New Project Discord Server: https://discord.gg/retilted 
+# YT LINK: https://www.youtube.com/@Sacttt 
