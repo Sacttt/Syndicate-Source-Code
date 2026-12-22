@@ -50,7 +50,7 @@
     "zod": "^3.21.4"
   },
   "scripts": {
-    "test": "node --test src/Utils/test/syndicateBuild25.test.js src/Utils/telemetry/test/telemetry.test.js src/Utils/telemetry/test/buildfights.test.js src/Utils/test/syndicateAutoFriends.test.js src/Utils/test/syndicateMaxProgress.test.js src/Utils/test/syndicateToggleSprint.test.js src/Utils/test/syndicateLegacyEquip.test.js src/Utils/test/syndicateCustomMap.test.js src/Utils/test/syndicateDirect.test.js && node --test Matchmaker/test/playlists.test.cjs",
+    "test": "node --test src/Utils/test/syndicateBuild25.test.js src/Utils/telemetry/test/telemetry.test.js src/Utils/telemetry/test/buildfights.test.js src/Utils/test/syndicateAutoFriends.test.js src/Utils/test/syndicateMaxProgress.test.js src/Utils/test/syndicateToggleSprint.test.js src/Utils/test/syndicateLegacyEquip.test.js src/Utils/test/syndicateCustomMap.test.js src/Utils/test/syndicateDirect.test.js src/Utils/test/syndicateLobbyTransport.test.js && node --test Matchmaker/test/playlists.test.cjs",
     "start": "node src/index.js",
     "build": "tsc",
     "prod": "node src/index.js",
