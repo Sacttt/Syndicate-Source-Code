@@ -90,6 +90,13 @@ jobs:
           if ($settings -notmatch '#define URL_HOST "127\.0\.0\.1"') { throw "Cobalt is not configured for loopback." }
           if ($settings -notmatch '#define URL_PORT "3551"') { throw "Cobalt is not configured for the Syndicate backend port." }
           if ($settings -notmatch 'CobaltUsage = ECobaltUsage::Private') { throw "Cobalt is not configured for Private mode." }
+          $routing = Get-Content "external/Cobalt/Cobalt/curlhook.h" -Raw
+          foreach ($domain in @("ol.epicgames.com", "epicgames.dev", "ol.epicgames.net", "akamaized.net", "on.epicgames.com", "game-social.epicgames.com")) {
+            if (!$routing.Contains($domain)) { throw "Cobalt is missing a required Epic service routing suffix: $domain" }
+          }
+          if ($routing -notmatch 'CobaltUsage == ECobaltUsage::Private[\s\S]*?Uri::CreateUri\(URL_PROTOCOL, URL_HOST, URL_PORT') {
+            throw "Cobalt Private mode is not routing supported Epic service URLs to the local backend."
+          }
 
       - name: Restore Cobalt NuGet dependencies
         run: nuget restore external/Cobalt/Cobalt.sln -NonInteractive
