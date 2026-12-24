@@ -1,0 +1,227 @@
+name: Build Season 1 launcher
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - chapter-1-season-1-dev
+    paths:
+      - "Launcher/SyndicateLauncher/**"
+      - "Launcher/WpfTests/**"
+      - "Launcher/build-obfuscate-launcher.ps1"
+      - "Launcher/.config/dotnet-tools.json"
+      - "SyndicateClassic/game-server/**"
+      - "SyndicateClassic/backend/src/**"
+      - "SyndicateClassic/backend/Matchmaker/**"
+      - "SyndicateClassic/backend/package.json"
+      - "SyndicateClassic/backend/package-lock.json"
+      - "SyndicateClassic/backend/.env.example"
+      - "SyndicateMenu/**"
+      - ".github/workflows/build-season1-launcher.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: season1-launcher-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      COBALT_COMMIT: 0227571f530e701af8837f4b66de3665ae64c152
+
+    steps:
+      - name: Check out Syndicate source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Check out pinned Cobalt source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: Milxnor/Cobalt
+          ref: 0227571f530e701af8837f4b66de3665ae64c152
+          path: external/Cobalt
+          persist-credentials: false
+
+      - name: Set up MSBuild
+        uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2
+
+      - name: Run backend regression tests
+        working-directory: SyndicateClassic/backend
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          node --version
+          npm --version
+          npm ci --no-audit --no-fund
+          npm test
+
+      - name: Run Erbium gameplay-rule regression tests
+        working-directory: SyndicateClassic/game-server
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath).Trim()
+          $vcvars = Join-Path $vs "VC\Auxiliary\Build\vcvars64.bat"
+          if (!(Test-Path -LiteralPath $vcvars)) { throw "Visual C++ x64 environment was not found." }
+          $tests = Get-ChildItem "Validation" -Filter "*-test.cpp" -File | Sort-Object Name
+          if ($tests.Count -eq 0) { throw "No Erbium validation tests were found." }
+          foreach ($test in $tests) {
+            $exe = Join-Path $env:RUNNER_TEMP ($test.BaseName + ".exe")
+            $obj = Join-Path $env:RUNNER_TEMP ($test.BaseName + ".obj")
+            $command = 'call "' + $vcvars + '" && cl /nologo /EHsc /std:c++17 "' + $test.FullName + '" ole32.lib /Fo:"' + $obj + '" /Fe:"' + $exe + '"'
+            Write-Host "Compiling and running $($test.Name)"
+            & cmd.exe /d /c $command
+            if ($LASTEXITCODE -ne 0) { throw "Compilation failed for $($test.Name)." }
+            & $exe
+            if ($LASTEXITCODE -ne 0) { throw "Regression test failed: $($test.Name)." }
+          }
+
+      - name: Verify Cobalt is configured for the local backend
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $settings = Get-Content "external/Cobalt/Cobalt/settings.h" -Raw
+          if ($settings -notmatch '#define URL_PROTOCOL "http"') { throw "Cobalt URL protocol is not the expected local HTTP setting." }
+          if ($settings -notmatch '#define URL_HOST "127\.0\.0\.1"') { throw "Cobalt is not configured for loopback." }
+          if ($settings -notmatch '#define URL_PORT "3551"') { throw "Cobalt is not configured for the Syndicate backend port." }
+          if ($settings -notmatch 'CobaltUsage = ECobaltUsage::Private') { throw "Cobalt is not configured for Private mode." }
+          $routing = Get-Content "external/Cobalt/Cobalt/curlhook.h" -Raw
+          foreach ($domain in @("ol.epicgames.com", "epicgames.dev", "ol.epicgames.net", "akamaized.net", "on.epicgames.com", "game-social.epicgames.com")) {
+            if (!$routing.Contains($domain)) { throw "Cobalt is missing a required Epic service routing suffix: $domain" }
+          }
+          if ($routing -notmatch 'CobaltUsage == ECobaltUsage::Private[\s\S]*?Uri::CreateUri\(URL_PROTOCOL, URL_HOST, URL_PORT') {
+            throw "Cobalt Private mode is not routing supported Epic service URLs to the local backend."
+          }
+
+      - name: Restore Cobalt NuGet dependencies
+        run: nuget restore external/Cobalt/Cobalt.sln -NonInteractive
+
+      - name: Build Cobalt (x64 Release)
+        run: msbuild external/Cobalt/Cobalt.sln /m /t:Build /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /nologo /v:minimal
+
+      - name: Build Erbium (x64 Release)
+        working-directory: SyndicateClassic/game-server
+        run: msbuild Erbium.sln /m /t:Erbium /p:Configuration=Release /p:Platform=x64 /nologo /v:minimal
+
+      - name: Build Syndicate menu (x64 Release)
+        working-directory: SyndicateMenu
+        run: msbuild SyndicateMenu.sln /m /t:Build /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /nologo /v:minimal
+
+      - name: Assemble the Season 1 runtime
+        shell: pwsh
+        env:
+          SOURCE_COMMIT: ${{ github.sha }}
+          SOURCE_REF: ${{ github.ref }}
+          WORKFLOW_RUN_ID: ${{ github.run_id }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $runtimeDlls = "Launcher/SyndicateLauncher/Runtime/dlls"
+          $erbium = "SyndicateClassic/game-server/x64/Release/Erbium.dll"
+          $cobalt = "external/Cobalt/x64/Release/Cobalt.dll"
+          $menu = "SyndicateMenu/bin/Release/SyndicateMenu.dll"
+          if (!(Test-Path -LiteralPath $erbium -PathType Leaf)) { throw "Erbium build output is missing: $erbium" }
+          if (!(Test-Path -LiteralPath $cobalt -PathType Leaf)) { throw "Cobalt build output is missing: $cobalt" }
+          if (!(Test-Path -LiteralPath $menu -PathType Leaf)) { throw "Syndicate menu build output is missing: $menu" }
+
+          New-Item -ItemType Directory -Path $runtimeDlls -Force | Out-Null
+          Copy-Item -LiteralPath $erbium -Destination (Join-Path $runtimeDlls "Erbium.dll") -Force
+          Copy-Item -LiteralPath $cobalt -Destination (Join-Path $runtimeDlls "cobalt.dll") -Force
+          Copy-Item -LiteralPath $menu -Destination (Join-Path $runtimeDlls "SyndicateMenu.dll") -Force
+
+          $manifest = [ordered]@{}
+          foreach ($name in @("Erbium.dll", "cobalt.dll", "SyndicateMenu.dll")) {
+            $path = Join-Path $runtimeDlls $name
+            $manifest[$name] = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+          }
+          $json = $manifest | ConvertTo-Json
+          [IO.File]::WriteAllText((Join-Path $runtimeDlls "manifest.json"), $json + [Environment]::NewLine, [Text.UTF8Encoding]::new($false))
+
+          Write-Host "Season 1 module manifest:"
+          Get-Content -LiteralPath (Join-Path $runtimeDlls "manifest.json")
+          Write-Host "Cobalt source commit: $env:COBALT_COMMIT"
+
+      - name: Restore launcher build tools
+        working-directory: Launcher
+        run: dotnet tool restore
+
+      - name: Run launcher WPF and runtime-bundle tests
+        run: dotnet run --project Launcher/WpfTests/WpfTests.csproj -c Release -- artifacts/WpfTests
+
+      - name: Publish self-contained launcher
+        run: >
+          dotnet publish Launcher/SyndicateLauncher/SyndicateLauncher.csproj
+          -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true
+          -p:SyndicateSeason1Only=true
+          -p:DebugType=none -p:DebugSymbols=false
+          -o artifacts/Syndicate-Season1
+
+      - name: Add package provenance and licenses
+        shell: pwsh
+        env:
+          SOURCE_COMMIT: ${{ github.sha }}
+          SOURCE_REF: ${{ github.ref }}
+          WORKFLOW_RUN_ID: ${{ github.run_id }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $package = "artifacts/Syndicate-Season1"
+          $licenses = Join-Path $package "licenses"
+          New-Item -ItemType Directory -Path $licenses -Force | Out-Null
+          Copy-Item -LiteralPath "LICENSE" -Destination (Join-Path $licenses "Syndicate-MIT.txt") -Force
+          Copy-Item -LiteralPath "external/Cobalt/LICENSE" -Destination (Join-Path $licenses "Cobalt-BSD-3-Clause.txt") -Force
+          $buildInfo = @(
+            "Product: Syndicate Season 1 launcher"
+            "Supported build: Fortnite 1.8.2 / CL 3741772 only"
+            "Syndicate source commit: $env:SOURCE_COMMIT"
+            "Syndicate source ref: $env:SOURCE_REF"
+            "Cobalt source: https://github.com/Milxnor/Cobalt"
+            "Cobalt source commit: $env:COBALT_COMMIT"
+            "GitHub Actions run ID: $env:WORKFLOW_RUN_ID"
+            "Build UTC: $([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))"
+            "Runner image: $env:ImageOS $env:ImageVersion"
+            "Included runtime modules: Erbium.dll, cobalt.dll, SyndicateMenu.dll"
+            "Not included: 10.40-only modules"
+          )
+          $buildInfo | Set-Content -LiteralPath (Join-Path $package "build-info.txt") -Encoding utf8
+
+      - name: Generate package checksums
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $package = "artifacts/Syndicate-Season1"
+          foreach ($name in @("SyndicateLauncher.exe", "Runtime/dlls/Erbium.dll", "Runtime/dlls/cobalt.dll", "Runtime/dlls/SyndicateMenu.dll", "Runtime/dlls/manifest.json")) {
+            $path = Join-Path $package $name
+            if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Published package is missing $name" }
+          }
+          $files = @(
+            (Join-Path $package "SyndicateLauncher.exe"),
+            (Join-Path $package "Runtime/dlls/Erbium.dll"),
+            (Join-Path $package "Runtime/dlls/cobalt.dll"),
+            (Join-Path $package "Runtime/dlls/SyndicateMenu.dll"),
+            (Join-Path $package "Runtime/dlls/manifest.json")
+          )
+          $hashes = foreach ($file in $files) {
+            $hash = Get-FileHash -LiteralPath $file -Algorithm SHA256
+            "$($hash.Hash.ToLowerInvariant())  $([IO.Path]::GetFileName($file))"
+          }
+          $hashes | Set-Content -LiteralPath (Join-Path $package "SHA256SUMS.txt") -Encoding ascii
+          Compress-Archive -Path (Join-Path $package "*") -DestinationPath "artifacts/Syndicate-Season1-Launcher.zip" -Force
+          Get-Content -LiteralPath (Join-Path $package "SHA256SUMS.txt")
+
+      - name: Upload Season 1 launcher package
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Syndicate-Season1-Launcher
+          path: |
+            artifacts/Syndicate-Season1-Launcher.zip
+            artifacts/Syndicate-Season1/build-info.txt
+            artifacts/Syndicate-Season1/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30

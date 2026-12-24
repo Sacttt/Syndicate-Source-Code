@@ -1,0 +1,86 @@
+name: Build Erbium
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "SyndicateClassic/game-server/**"
+      - ".github/workflows/build-erbium.yml"
+  pull_request:
+    paths:
+      - "SyndicateClassic/game-server/**"
+      - ".github/workflows/build-erbium.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up MSBuild
+        uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2
+
+      - name: Build Erbium (x64 Release)
+        working-directory: SyndicateClassic/game-server
+        run: msbuild Erbium.sln /m /t:Erbium /p:Configuration=Release /p:Platform=x64
+
+      - name: Verify output and generate build manifest
+        shell: pwsh
+        env:
+          SOURCE_COMMIT: ${{ github.sha }}
+          SOURCE_REF: ${{ github.ref }}
+          WORKFLOW_RUN_ID: ${{ github.run_id }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $output = "SyndicateClassic/game-server/x64/Release"
+          $dll = Join-Path $output "Erbium.dll"
+          $pdb = Join-Path $output "Erbium.pdb"
+
+          if (-not (Test-Path -LiteralPath $dll -PathType Leaf)) {
+            throw "Erbium.dll was not produced at $dll"
+          }
+
+          $manifest = @(
+            "Project: Erbium"
+            "Configuration: Release"
+            "Platform: x64"
+            "Source commit: $env:SOURCE_COMMIT"
+            "Source ref: $env:SOURCE_REF"
+            "GitHub Actions run ID: $env:WORKFLOW_RUN_ID"
+            "Build UTC: $([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))"
+            "Runner image: $env:ImageOS $env:ImageVersion"
+          )
+          $manifest | Set-Content -LiteralPath (Join-Path $output "build-info.txt") -Encoding utf8
+
+          $files = @($dll)
+          if (Test-Path -LiteralPath $pdb -PathType Leaf) {
+            $files += $pdb
+          }
+
+          $hashes = foreach ($file in $files) {
+            $hash = Get-FileHash -LiteralPath $file -Algorithm SHA256
+            "$($hash.Hash.ToLowerInvariant())  $([IO.Path]::GetFileName($file))"
+          }
+          $hashes | Set-Content -LiteralPath (Join-Path $output "SHA256SUMS.txt") -Encoding ascii
+
+          Write-Host "Build manifest:"
+          Get-Content -LiteralPath (Join-Path $output "build-info.txt")
+          Write-Host "SHA-256 checksums:"
+          Get-Content -LiteralPath (Join-Path $output "SHA256SUMS.txt")
+
+      - name: Upload Erbium build and provenance
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Erbium-x64-Release
+          path: |
+            SyndicateClassic/game-server/x64/Release/Erbium.dll
+            SyndicateClassic/game-server/x64/Release/Erbium.pdb
+            SyndicateClassic/game-server/x64/Release/build-info.txt
+            SyndicateClassic/game-server/x64/Release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30

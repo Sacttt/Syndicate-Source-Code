@@ -136,10 +136,19 @@ public static class GameServer
 		string logPath = Path.Combine(runtime, "server-game.log");
 		string runId = Guid.NewGuid().ToString("N");
 		string legacyLog = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FortniteGame", "Saved", "Logs", "FortniteGame.log");
-		string dll = Path.Combine(paths.Root, "Erbium-Quality-of-life-changes-main", "Erbium", "x64", "Release", "Erbium.dll");
+		// Prefer the documented runtime location used by the GitHub Actions artifact.
+		// Keep the legacy package path as a fallback so existing standalone installs continue to work.
+		string dll = Path.Combine(runtime, "Erbium.dll");
 		if (!File.Exists(dll))
 		{
-			throw new InvalidOperationException("Erbium.dll is missing. Reinstall the latest standalone launcher and check Windows Security Protection History for a blocked file.");
+			string legacyDll = Path.Combine(paths.Root, "Erbium-Quality-of-life-changes-main", "Erbium", "x64", "Release", "Erbium.dll");
+			if (File.Exists(legacyDll)) dll = legacyDll;
+		}
+		if (!File.Exists(dll))
+		{
+			throw new FileNotFoundException(
+				$"Erbium.dll is missing. Place the x64 Release build at '{Path.Combine(runtime, "Erbium.dll")}' and check Windows Security Protection History if the file was blocked.",
+				dll);
 		}
 		using (await AcquireLock(Path.Combine(runtime, "startup.lock"), cancellationToken))
 		{

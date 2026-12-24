@@ -1,6 +1,7 @@
 #pragma once
 #include "Memcury.h"
 #include <array>
+#include <exception>
 
 namespace SDK
 {
@@ -51,9 +52,9 @@ namespace SDK
 	extern void UpdateNumElemsPerChunk();
 	extern void InitializeProcessEventVft(uintptr_t);
 
-	inline void Init()
+	inline bool Init()
 	{
-		FStringNoOps OutVar;
+		FStringNoOps OutVar{};
 
 		auto GetEngineVersionMethod1 = Memcury::Scanner::FindPattern("40 53 48 83 EC 20 48 8B D9 E8 ? ? ? ? 48 8B C8 41 B8 04 ? ? ? 48 8B D3");
 		if (!GetEngineVersionMethod1.Get())
@@ -66,17 +67,35 @@ namespace SDK
 		else
 		{
 			auto GetEngineVersionMethod2 = Memcury::Scanner::FindPattern("40 53 48 83 EC ? 33 C0 49 8B D8 48 39 42 ? 0F 95 C0 48 01 42 ? E8 ? ? ? ? 41 B8");
-			auto CopyOfMethod2 = GetEngineVersionMethod2;
+			if (!GetEngineVersionMethod2.Get())
+				return false;
 
+			auto CopyOfMethod2 = GetEngineVersionMethod2;
 			auto GetStorage = (void* (*)()) GetEngineVersionMethod2.RelativeOffset(23).Get();
 			auto GetEngineVersion2 = (void (*)(void*, FStringNoOps*, int)) CopyOfMethod2.RelativeOffset(42).Get();
+			if (!GetStorage || !GetEngineVersion2)
+				return false;
 
-			GetEngineVersion2(GetStorage(), &OutVar, 4); // no idea why 4 but sure
+			auto Storage = GetStorage();
+			if (!Storage)
+				return false;
+
+			GetEngineVersion2(Storage, &OutVar, 4); // legacy engine-version accessor
 		}
 
+		if (!OutVar.Data)
+			return false;
+
 		std::wstring BuildString = OutVar.Data;
-		std::wstring EngineVersion = BuildString.substr(0, BuildString.find(L'-'));
-		std::wstring FortniteCL = BuildString.substr(BuildString.find(L'-') + 1, BuildString.find(L'+') - BuildString.find(L'-') - 1);
+		const auto Dash = BuildString.find(L'-');
+		const auto Plus = Dash == std::wstring::npos ? std::wstring::npos : BuildString.find(L'+', Dash + 1);
+		if (Dash == std::wstring::npos || Dash == 0 || Dash + 1 >= BuildString.size())
+			return false;
+
+		std::wstring EngineVersion = BuildString.substr(0, Dash);
+		std::wstring FortniteCL = BuildString.substr(Dash + 1, Plus == std::wstring::npos ? std::wstring::npos : Plus - Dash - 1);
+		if (FortniteCL.empty())
+			return false;
 
 		if (EngineVersion == L"4.26.1")
 			EngineVersion = L"4.27.0";
@@ -84,9 +103,18 @@ namespace SDK
 		if (EngineVersion.find_first_of(L'.') != EngineVersion.find_last_of(L'.'))
 			EngineVersion.erase(EngineVersion.rfind(L'.'));
 
-		auto FortniteCLNum = std::stoull(FortniteCL);
-
-		VersionInfo.EngineVersion = std::stod(EngineVersion);
+		unsigned long long FortniteCLNum = 0;
+		try
+		{
+			FortniteCLNum = std::stoull(FortniteCL);
+			VersionInfo.EngineVersion = std::stod(EngineVersion);
+		}
+		catch (const std::exception&)
+		{
+			return false;
+		}
+		if (FortniteCLNum == 0 || VersionInfo.EngineVersion <= 0.0)
+			return false;
 		// these builds were just called "Cert"
 		if (FortniteCLNum < 3901517)
 		{
@@ -142,8 +170,20 @@ namespace SDK
 				break;
 			}
 		}
-		else 
-			VersionInfo.FortniteVersion = std::stod(BuildString.substr(BuildString.rfind(L'-') + 1));
+		else
+		{
+			try
+			{
+				VersionInfo.FortniteVersion = std::stod(BuildString.substr(BuildString.rfind(L'-') + 1));
+			}
+			catch (const std::exception&)
+			{
+				return false;
+			}
+		}
+
+		if (VersionInfo.FortniteVersion <= 0.0)
+			return false;
 
 		bUE51 = VersionInfo.FortniteVersion >= 24.00;
 
@@ -447,5 +487,6 @@ namespace SDK
 		}
 
 		InitializeProcessEventVft(addr);
+		return true;
 	}
 }

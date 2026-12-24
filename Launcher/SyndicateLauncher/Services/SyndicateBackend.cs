@@ -56,8 +56,14 @@ public static class SyndicateBackend
     {
         string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        string profileDocuments = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Documents");
         yield return Path.Combine(AppContext.BaseDirectory, "Syndicate-backend");
         yield return Path.Combine(local, "SyndicateLauncher", "Syndicate-backend");
+        // Windows may redirect MyDocuments to OneDrive while the development kit is installed
+        // in the conventional profile Documents folder. Check both locations.
+        yield return Path.Combine(profileDocuments, "Syndicate", "Syndicate-backend");
+        yield return Path.Combine(documents, "Syndicate", "Syndicate-backend");
         // Older Project Tilted installs keep their backend under its old folder name.
         string legacyBackend = "Til" + "ted-backend";
         yield return Path.Combine(documents, "Project Tilted", legacyBackend);
@@ -118,9 +124,9 @@ public static class SyndicateBackend
         var backend = FindBackend()
             ?? throw new InvalidOperationException(
 #if DEV_BUILD
-                "The Syndicate backend is missing. Copy Syndicate-backend next to the launcher (with node_modules), or run UPDATE FROM GIT.cmd once.");
+                "The Syndicate backend is missing. Install Syndicate-backend (with node_modules) next to the launcher or in Documents\\Syndicate, or run UPDATE FROM GIT.cmd from the source checkout.");
 #else
-                "The Syndicate backend is missing. Reinstall the launcher (extract the whole ZIP), and add the Syndicate folder to your antivirus exclusions.");
+                "The Syndicate backend is not installed. Run UPDATE FROM GIT.cmd from the source checkout, or install the complete Syndicate development kit. The launcher checks beside itself, Documents\\Syndicate, and LocalAppData for Syndicate-backend (including node_modules). The launcher package contains game runtime modules, not the backend or Node/MongoDB runtimes.");
 #endif
 
         bool ours = Started.Any(process => !process.HasExited);
@@ -388,6 +394,7 @@ public static class SyndicateBackend
         info.Environment["MATCHMAKER_IP"] = "127.0.0.1:6969";
         info.Environment["GAMESERVER_IP"] = "127.0.0.1:7777";
         info.Environment["MAIN_SEASON"] = mainSeason.ToString();
+        info.Environment["SYNDICATE_LEGACY_XMPP_TLS_DIR"] = LegacyXmppTrust.PrepareTlsFiles();
         // Drives the lobby "Ready" text (hotfix: "${BACKEND_NAME} - Ready"), quit prompt, etc.
         info.Environment["BACKEND_NAME"] = "Syndicate";
         info.Environment["TILTED_BACKEND_LOG"] = Path.Combine(logDirectory, "syndicate-backend.log");

@@ -1503,11 +1503,6 @@ public sealed partial class MainViewModel : ViewModelBase
         get => _settings.FastQueue;
         set { if (value == _settings.FastQueue) return; _settings.FastQueue = value; Save(); OnPropertyChanged(); }
     }
-    public bool AutoAddExclusions
-    {
-        get => _settings.AutoAddExclusions;
-        set { if (value == _settings.AutoAddExclusions) return; _settings.AutoAddExclusions = value; Save(); OnPropertyChanged(); }
-    }
     /// <summary>Status text shown below the ADD TO EXCLUSIONS button in Settings &gt; Launcher &amp; files.</summary>
     public string ExclusionStatus
     {
@@ -1650,7 +1645,7 @@ public sealed partial class MainViewModel : ViewModelBase
 
         ExclusionStatus = result switch
         {
-            ExclusionResult.Added        => "\u2713 Exclusions added. If files were already quarantined, restore them from Windows Security.",
+            ExclusionResult.Added        => "\u2713 Exclusions added. Files blocked by Windows Security are not restored by the launcher.",
             ExclusionResult.Cancelled    => "Cancelled \u2014 no changes were made.",
             ExclusionResult.NotSupported => "Windows Defender is not running. No changes were made.",
             ExclusionResult.Failed       => "Could not add exclusions. Try running the launcher as administrator.",

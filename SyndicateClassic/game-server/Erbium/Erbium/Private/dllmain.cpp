@@ -333,7 +333,13 @@ void Main()
 
     printf("Initializing SDK...\n");
     printf("[Syndicate] Selected server playlist: %ls\n", FConfiguration::Playlist);
-    SDK::Init();
+    if (!SDK::Init())
+    {
+        printf("[Syndicate] ERROR: Could not resolve a valid Fortnite build and Unreal Engine version; server initialization aborted.\n");
+        return;
+    }
+    printf("[Syndicate] Detected Fortnite %.2f / Unreal Engine %.2f\n",
+        VersionInfo.FortniteVersion, VersionInfo.EngineVersion);
 
     if constexpr (FConfiguration::bGUI)
     {
@@ -450,6 +456,19 @@ void Main()
 
     printf("Hooking & finding offsets... (this may take a while)\n");
 
+    // These are presence checks only; a match still needs validation against the exact client executable.
+    const auto GameSessionPatch = FindGameSessionPatch();
+    const auto TickFlush = FindTickFlush();
+    const auto InitListen = FindInitListen();
+    const auto CreateNetDriver = FindCreateNetDriver();
+    const auto GetNetMode = FindGetNetMode();
+    printf("[Syndicate] Finder diagnostics (address found only): GameSessionPatch=%s TickFlush=%s InitListen=%s CreateNetDriver=%s GetNetMode=%s\n",
+        GameSessionPatch ? "found" : "missing",
+        TickFlush ? "found" : "missing",
+        InitListen ? "found" : "missing",
+        CreateNetDriver ? "found" : "missing",
+        GetNetMode ? "found" : "missing");
+
     FindNullsAndRetTrues();
 
     for (auto& NullFunc : NullFuncs)
@@ -467,7 +486,6 @@ void Main()
         Utils::Patch<uint8_t>(RetTrueFunc + 4, 0xc3);
     }
 
-    auto GameSessionPatch = FindGameSessionPatch();
     if (GameSessionPatch)
         Utils::Patch<uint8_t>(GameSessionPatch, 0x85);
 
@@ -511,9 +529,12 @@ void Main()
 
     auto EncryptionPatch = FindEncryptionPatch();
     if (EncryptionPatch)
+    {
+        printf("[Syndicate] Encryption patch signature found; matchmaking patch will be applied.\n");
         Utils::Patch<uint8_t>(EncryptionPatch, 0x74);
+    }
     else
-        printf("Matchmaking is NOT supported on this version, please make a github issue.\n");
+        printf("[Syndicate] Encryption patch signature NOT found; matchmaking is unavailable on this build.\n");
 
     for (auto& HookFunc : _PostLoadHookFuncs)
         HookFunc();

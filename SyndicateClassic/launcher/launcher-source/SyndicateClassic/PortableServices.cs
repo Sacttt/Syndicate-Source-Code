@@ -87,7 +87,7 @@ internal static class PortableServices
 		string path2 = Path.Combine(paths.BackendDir, ".env");
 		if (!File.Exists(path2))
 		{
-			File.WriteAllText(path2, "PORT=3551\nXMPP_PORT=70\nMONGO_URI=mongodb://127.0.0.1:27028/project_tilted\nMATCHMAKER_IP=127.0.0.1:6969\nGAMESERVER_IP=127.0.0.1:7777\nMAIN_SEASON=4\nEVENT_TYPE=Arena\nBACKEND_NAME=Syndicate\nBOT_TOKEN=\nDISCORD_TOKEN=\n");
+			File.WriteAllText(path2, "PORT=3551\nXMPP_PORT=7070\nMONGO_URI=mongodb://127.0.0.1:27028/project_tilted\nMATCHMAKER_IP=127.0.0.1:6969\nGAMESERVER_IP=127.0.0.1:7777\nMAIN_SEASON=4\nEVENT_TYPE=Arena\nBACKEND_NAME=Syndicate\nBOT_TOKEN=\nDISCORD_TOKEN=\n");
 		}
 		// Always run the shared account database; players from an older external database
 		// are imported by the backend (LEGACY_MONGO_URI), never moved or deleted.

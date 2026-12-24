@@ -12,10 +12,11 @@ namespace SyndicateLauncher.Services;
 public static class RuntimeBundle
 {
     private const long ExpandedLimit = 512L * 1024 * 1024;
+    // The initial Season 1 package needs only the manifest and the two modules
+    // actually used by its host/client launch path. Other builds validate their
+    // additional modules after the selected Fortnite version is known.
     private static readonly string[] Required = {
-        "dlls/manifest.json", "dlls/Erbium.dll", "dlls/cobalt.dll", "dlls/memory.dll", "dlls/console.dll",
-        "dlls/Syndicate1040.dll", "dlls/SyndicateConsoleRecovery.dll", "dlls/SyndicateMenu.dll", "game-10.40.json", "backend/lawinserver.exe",
-        "backend/titanium-profiles.cjs", "backend/titanium-modes.cjs", "backend/CloudStorage/DefaultEngine.ini", "backend/CloudStorage/DefaultInput.ini", "backend/CloudStorage/DefaultGame.ini"
+        "dlls/manifest.json", "dlls/Erbium.dll", "dlls/cobalt.dll"
     };
     private static bool Complete(string root)
     {
@@ -31,7 +32,7 @@ public static class RuntimeBundle
                 if (Convert.ToHexString(SHA256.HashData(file)) != manifestHash) return false;
             var hashes = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(root, "dlls", "manifest.json")));
             if (hashes is null) return false;
-            foreach (var name in ModuleStartup.RequiredModules)
+            foreach (var name in ModuleStartup.RequiredModulesFor("1.8.2"))
             {
                 using var input = File.OpenRead(Path.Combine(root, "dlls", name));
                 if (!hashes.TryGetValue(name, out var digest) || !Convert.ToHexString(SHA256.HashData(input)).Equals(digest, StringComparison.OrdinalIgnoreCase)) return false;

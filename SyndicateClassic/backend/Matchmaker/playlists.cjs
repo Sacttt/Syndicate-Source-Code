@@ -84,10 +84,10 @@ function prewarm(mode,dir=runtime,now=Date.now()){
 }
 function modeFromName(name){const m=typeof name==='string'?name.match(/Playlist_[A-Za-z0-9_]+/):null;return m?modes[m[0].toLowerCase()]||null:null;}
 function ready(id,dir=runtime){const t=readTicket(id,dir),r=read(path.join(dir,'playlist-request.json'));if(!t||t.reservedUntil<=Date.now()||t.requestId!==r?.Id)return false;const live=hostStatus(dir);return !!live&&live.Mode===t.mode&&live.Build===(t.build||'4.5')&&selectedBuild(dir)===(t.build||'4.5')&&(!t.assignedPid||t.assignedPid===live.Pid)&&live.Accepting&&require('./readiness.cjs').isReady(dir);}
-function reserveRemote(mode,accountId,host,remoteTicket,dir=runtime,build=selectedBuild(dir)){
+function reserveRemote(mode,accountId,host,remoteTicket,dir=runtime,build=selectedBuild(dir),serverPort=7777){
  if(mode==='50v50' && build!=='4.5')throw Error('50v50 is available only in Season 4.');
- if(!playlistNames[mode]||!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(host)||!/^[a-f0-9]{32}$/.test(remoteTicket))throw Error('Invalid remote playlist response');
- const id=remoteTicket,t={id,mode,build,accountId,host,remoteTicket,expires:Date.now()+600000,reservedUntil:Date.now()+300000};write(ticketPath(id,dir),t);return t;
+ if(!playlistNames[mode]||!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(host)||!/^[a-f0-9]{32}$/.test(remoteTicket)||!Number.isInteger(serverPort)||serverPort<7777||serverPort>7799)throw Error('Invalid remote playlist response');
+ const id=remoteTicket,t={id,mode,build,accountId,host,remoteTicket,serverPort,expires:Date.now()+600000,reservedUntil:Date.now()+300000};write(ticketPath(id,dir),t);return t;
 }
 async function ticketReady(id,dir=runtime){const t=readTicket(id,dir);if(!t)return false;if(!t.host)return ready(id,dir);try{const r=await fetch('http://'+t.host+':3552/playlist/status/'+t.remoteTicket,{signal:AbortSignal.timeout(3000)});const s=await r.json();return r.ok&&s.ready&&s.mode===t.mode&&(s.build||'4.5')===(t.build||'4.5');}catch{return false;}}
 async function releaseTicket(id,played,dir=runtime){const t=readTicket(id,dir);if(t?.host)try{await fetch('http://'+t.host+':3552/playlist/release/'+t.remoteTicket,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({played}),signal:AbortSignal.timeout(3000)});}catch{}release(id,played,dir);}

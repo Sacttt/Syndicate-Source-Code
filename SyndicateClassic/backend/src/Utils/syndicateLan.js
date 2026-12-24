@@ -74,7 +74,7 @@ export function routeGuestReward(event){
 export function startLanBridge(localUsernameExists){
  const app=express();app.use(directGuard);app.use(express.json({limit:'32mb'}));
  app.post('/travel',handleTravel);
- app.get('/status',(_,res)=>{const state=read(path.join(runtime,'server.json'),{});res.json({protocol:4,channel:"public",build:playlists.selectedBuild(),playlistSelection:true,accountTransfer:true,ready:!remoteHost()&&isReady(),mode:['solo','duo','squad','50v50'].includes(state.Mode)?state.Mode:'solo'});});
+ app.get('/status',(_,res)=>{const state=read(path.join(runtime,'server.json'),{});res.json({protocol:4,channel:"public",build:playlists.selectedBuild(),port:playlists.hostPort()??7777,playlistSelection:true,accountTransfer:true,ready:!remoteHost()&&isReady(),mode:['solo','duo','squad','50v50'].includes(state.Mode)?state.Mode:'solo'});});
  app.post('/register',async(req,res)=>{
   try{
    if(remoteHost())return res.status(409).send('This player is joining another host.');
@@ -93,7 +93,7 @@ export function startLanBridge(localUsernameExists){
   if(!peer||req.body.key!==peer.key)return res.status(403).end();
   req.rewardDir=path.join(lan,'rewards',crypto.createHash('sha256').update(peer.key).digest('hex'));next();
  }
- app.post('/playlist',authenticated,(req,res)=>{try{if(remoteHost())throw Error('This host is joining another host.');const t=playlists.reserve(req.body.mode,'lan:'+req.body.username.toLowerCase(),undefined,Date.now(),req.body.build||'4.5');t.fill=teamFill.parseFill(req.body.fill);t.username=req.body.username.toLowerCase();playlists.write(playlists.ticketPath(t.id),t);res.json({ticket:t.id,mode:t.mode,build:t.build});}catch(e){res.status(409).json({error:e.message});}});
+ app.post('/playlist',authenticated,(req,res)=>{try{if(remoteHost())throw Error('This host is joining another host.');const t=playlists.reserve(req.body.mode,'lan:'+req.body.username.toLowerCase(),undefined,Date.now(),req.body.build||'4.5');t.fill=teamFill.parseFill(req.body.fill);t.username=req.body.username.toLowerCase();playlists.write(playlists.ticketPath(t.id),t);res.json({ticket:t.id,mode:t.mode,build:t.build,port:playlists.hostPort()??7777});}catch(e){res.status(409).json({error:e.message});}});
  app.get('/playlist/status/:id',(req,res)=>{const t=playlists.readTicket(req.params.id);const ready=!!t&&playlists.ready(t.id);if(ready&&t.username){const live=playlists.hostStatus();if(live)teamFill.writeSelection(runtime,t.username,t.fill===true,t.mode,live.Pid);}res.json({ready,mode:t?.mode,build:t?.build});});
  app.post('/playlist/release/:id',(req,res)=>{playlists.release(req.params.id,req.body?.played===true);res.json({ok:true});});
  app.post('/events',authenticated,(req,res)=>{const names=fs.existsSync(req.rewardDir)?fs.readdirSync(req.rewardDir):[];res.json(names.filter(n=>/^\{[0-9a-f-]{36}\}\.json$/i.test(n)).slice(0,100).map(n=>read(path.join(req.rewardDir,n),null)).filter(Boolean));});

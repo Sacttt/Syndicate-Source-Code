@@ -4,32 +4,40 @@
 # -Public: build for the public release: no Developer Tools (no TILTED_DEVKIT symbol). Without it the
 #          build is a Dev Kit build, which always shows Settings > Match data > Developer Tools.
 # -OutFile: copy the built SyndicateLauncher.dll there instead of installing it (used by the release script).
+# -WpfResourceAssembly: optional original SyndicateLauncher.dll to recover the compiled legacy UI from.
 # -Version: the version the launcher shows ("Launcher v0.4.10", Settings, error reports). The release script
 #           passes the release's version; without it the newest version in public-release\release-notes.json
 #           is used, so the launcher never shows an older number than the release it ships in.
-param([string]$Root = "", [switch]$Public, [string]$OutFile = "", [string]$Version = "")
+param([string]$Root = "", [switch]$Public, [string]$OutFile = "", [string]$Version = "", [string]$WpfResourceAssembly = "")
 $ErrorActionPreference = 'Stop'
 $fixes = $PSScriptRoot
 # Find the Syndicate install (this folder can live anywhere, e.g. the Desktop).
+function Test-SyndicateRoot([string]$path) {
+  return ($path -and ((Test-Path (Join-Path $path 'Syndicate-backend\src\index.js')) -or (Test-Path (Join-Path $path 'Helix-backend-main\src\index.js'))) -and (Test-Path (Join-Path $path 'Launcher')))
+}
 function Find-SyndicateRoot {
-  if ($Root -and ((Test-Path (Join-Path $Root 'Syndicate-backend\src\index.js')) -or (Test-Path (Join-Path $Root 'Helix-backend-main\src\index.js')))) { return (Resolve-Path $Root).Path }
+  if ($Root -and (Test-SyndicateRoot $Root)) { return (Resolve-Path $Root).Path }
   $candidates = @(
     (Join-Path $PSScriptRoot '..\..'),
     (Join-Path $env:USERPROFILE 'Desktop\fortnite syndicate\Syndicate'),
     (Join-Path $env:LOCALAPPDATA 'Project Tilted')
   )
   foreach ($c in $candidates) {
-    if ($c -and ((Test-Path (Join-Path $c 'Syndicate-backend\src\index.js')) -or (Test-Path (Join-Path $c 'Helix-backend-main\src\index.js'))) -and (Test-Path (Join-Path $c 'Source'))) { return (Resolve-Path $c).Path }
+    if ($c -and (Test-SyndicateRoot $c)) { return (Resolve-Path $c).Path }
   }
   Add-Type -AssemblyName System.Windows.Forms
   $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
-  $dialog.Description = 'Select your "Project Tilted" folder (the one containing Syndicate-backend, Launcher and Source)'
+  $dialog.Description = 'Select your Syndicate runtime folder (containing the backend and Launcher folders)'
   if ($dialog.ShowDialog() -ne 'OK') { throw 'No Syndicate folder selected.' }
-  return $dialog.SelectedPath
+  if (!(Test-SyndicateRoot $dialog.SelectedPath)) { throw 'The selected folder must contain Syndicate-backend\src\index.js (or Helix-backend-main\src\index.js) and Launcher.' }
+  return (Resolve-Path $dialog.SelectedPath).Path
 }
 $root  = Find-SyndicateRoot
 Write-Host "Using Syndicate folder: $root"
-$src   = Join-Path $root 'Source\PublicStandalone040\launcher-source'
+# Prefer the source tracked in this Git checkout. Fall back to the runtime copy only for older release packages.
+$repoSource = Join-Path (Split-Path $fixes -Parent) 'launcher\launcher-source'
+$legacySource = Join-Path $root 'Source\PublicStandalone040\launcher-source'
+$src = if (Test-Path (Join-Path $repoSource 'SyndicateLauncher.original.csproj')) { $repoSource } else { $legacySource }
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $work  = Join-Path $env:TEMP "SyndicateLauncherBuild-$stamp"
 $target= Join-Path $root 'Launcher'
@@ -40,7 +48,7 @@ if (!$OutFile -and (Get-Process SyndicateLauncher -ErrorAction SilentlyContinue)
 if (!(Get-Command dotnet -ErrorAction SilentlyContinue)) { throw 'The .NET 8 SDK is required: https://dotnet.microsoft.com/download/dotnet/8.0' }
 
 Step 'Copying launcher source'
-if (!(Test-Path -LiteralPath $src)) { throw "Launcher source not found: $src (pick the Syndicate folder that has Source\PublicStandalone040\launcher-source)." }
+if (!(Test-Path -LiteralPath (Join-Path $src 'SyndicateLauncher.original.csproj'))) { throw "Launcher project not found: $src\SyndicateLauncher.original.csproj. The Git checkout or legacy runtime source is incomplete." }
 $copyLog = robocopy $src $work /MIR /XD bin obj publish /R:2 /W:1 /NFL /NDL /NJH /NP 2>&1
 $code = $LASTEXITCODE
 if ($code -ge 8) {
@@ -63,6 +71,16 @@ if ($code -ge 8) {
   Write-Host "Launcher source copied." -ForegroundColor Green
 }
 if (Test-Path (Join-Path $fixes 'source-files')) { Copy-Item -Path (Join-Path $fixes 'source-files\*') -Destination (Join-Path $work 'ProjectTilted') -Force }
+# The legacy window has no XAML authoring file. Its original UI is a preserved compiled WPF
+# resource (SyndicateLauncher.g.resources), recovered from the original runtime assembly.
+# Restore it from a prior launcher DLL when possible; otherwise stop before publishing a blank launcher.
+$resourceRecovery = Join-Path $fixes 'restore-launcher-ui-resource.ps1'
+if (!(Test-Path -LiteralPath $resourceRecovery)) { throw "Missing UI resource recovery helper: $resourceRecovery" }
+& $resourceRecovery -Root $root -SourceDirectory $work -AssemblyPath $WpfResourceAssembly
+$uiResource = Join-Path $work 'SyndicateLauncher.g.resources'
+if (!(Test-Path -LiteralPath $uiResource) -or (Get-Item -LiteralPath $uiResource).Length -lt 8) {
+  throw "The legacy launcher's compiled UI resource is missing or empty: $uiResource. Supply the original runtime DLL/archive or SyndicateLauncher.g.resources; do not publish this build."
+}
 # Stamp the launcher's version (it used to stay at 0.3.40 whatever the release was called).
 if (!$Version) {
   $notesFile = Join-Path (Split-Path $fixes -Parent) 'public-release\release-notes.json'
@@ -321,21 +339,19 @@ try {
   if ($LASTEXITCODE) { throw "Build failed - see the errors above. Nothing was installed. Build folder: $work" }
 } finally { Pop-Location }
 
-# Public build: prove the obfuscated launcher still opens before it is handed out. A broken obfuscation
-# writes FAIL (or never renders), and the build stops here so a broken EXE is never shipped.
-if ($Public) {
-  Step 'Self-testing the obfuscated public launcher'
-  $selfExe = Join-Path $work 'out\SyndicateLauncher.exe'
-  if (!(Test-Path $selfExe)) { throw 'The public build produced no SyndicateLauncher.exe to self-test. Nothing was handed out.' }
-  $selfTest = Join-Path $work 'selftest.txt'
-  Remove-Item -LiteralPath $selfTest -ErrorAction SilentlyContinue
-  $proc = Start-Process $selfExe -ArgumentList '--tilted-selftest', "`"$selfTest`"" -PassThru
-  if (-not $proc.WaitForExit(60000)) { try { $proc.Kill() } catch {}; throw 'Self-test: the obfuscated launcher did not open within 60 s. It was NOT handed out.' }
-  $result = if (Test-Path $selfTest) { (Get-Content -LiteralPath $selfTest -Raw).Trim() } else { 'FAIL no result' }
-  Remove-Item -LiteralPath $selfTest -ErrorAction SilentlyContinue
-  if (-not $result.StartsWith('OK')) { throw "Self-test failed on the obfuscated build - it was NOT handed out: $result" }
-  Write-Host "Self-test passed: $result" -ForegroundColor Green
-}
+# Every build must prove the main WPF window renders. This catches missing compiled UI resources
+# in development builds too, rather than installing a process that stays alive without a window.
+Step 'Self-testing the launcher window'
+$selfExe = Join-Path $work 'out\SyndicateLauncher.exe'
+if (!(Test-Path $selfExe)) { throw 'The launcher build produced no SyndicateLauncher.exe to self-test. Nothing was installed.' }
+$selfTest = Join-Path $work 'selftest.txt'
+Remove-Item -LiteralPath $selfTest -ErrorAction SilentlyContinue
+$proc = Start-Process $selfExe -ArgumentList '--tilted-selftest', "`"$selfTest`"" -PassThru
+if (-not $proc.WaitForExit(60000)) { try { $proc.Kill() } catch {}; throw 'Launcher window self-test timed out after 60 seconds. Nothing was installed.' }
+$result = if (Test-Path $selfTest) { (Get-Content -LiteralPath $selfTest -Raw).Trim() } else { 'FAIL no result' }
+Remove-Item -LiteralPath $selfTest -ErrorAction SilentlyContinue
+if (-not $result.StartsWith('OK')) { throw "Launcher window self-test failed; nothing was installed: $result" }
+Write-Host "Launcher window self-test passed: $result" -ForegroundColor Green
 
 if ($OutFile) {
   Copy-Item -LiteralPath (Join-Path $work 'out\SyndicateLauncher.dll') -Destination $OutFile -Force
@@ -350,13 +366,19 @@ foreach ($name in 'SyndicateLauncher.dll', 'SyndicateLauncher.pdb', 'InstallUpda
   $existing = Join-Path $target $name
   if (Test-Path -LiteralPath $existing) { Copy-Item -LiteralPath $existing -Destination $backup -Force }
 }
-Copy-Item -LiteralPath (Join-Path $work 'out\SyndicateLauncher.dll') -Destination $target -Force
-if (Test-Path (Join-Path $work 'out\SyndicateLauncher.pdb')) { Copy-Item -LiteralPath (Join-Path $work 'out\SyndicateLauncher.pdb') -Destination $target -Force }
-# Controller libraries (loaded by App.cs from this folder).
-foreach ($lib in 'HidSharp.dll', 'Nefarius.ViGEm.Client.dll') {
-  if (Test-Path (Join-Path $work "out\$lib")) { Copy-Item -LiteralPath (Join-Path $work "out\$lib") -Destination $target -Force }
+# Install the complete self-contained publish output. A clean runtime must receive the EXE,
+# dependency metadata, framework files and native libraries, not just the main DLL.
+$publish = Join-Path $work 'out'
+$copyLog = robocopy $publish $target /E /R:2 /W:1 /NFL /NDL /NJH /NP 2>&1
+if ($LASTEXITCODE -ge 8) { throw "Could not install launcher publish output into $target (robocopy code $LASTEXITCODE). Build output remains at $work." }
+# Robocopy codes 0-7 indicate success; clear its code so the calling setup script does not mistake it for a build failure.
+$global:LASTEXITCODE = 0
+$updateScript = Join-Path $fixes 'InstallUpdate.ps1'
+if (Test-Path -LiteralPath $updateScript) {
+  Copy-Item -LiteralPath $updateScript -Destination $target -Force
+} else {
+  Write-Host '  InstallUpdate.ps1 is not included in this source checkout; skipping the optional updater install.' -ForegroundColor Yellow
 }
-Copy-Item -LiteralPath (Join-Path $fixes 'InstallUpdate.ps1') -Destination $target -Force
 # Xbox controller sprint by default (pad-assist\TiltedPadAssist.dll, C++): the launcher loads it into
 # Fortnite for Pre-season to Season 4. Needs Visual Studio's C++ tools; the launcher works without it.
 $padSrc = Join-Path $fixes 'pad-assist'
